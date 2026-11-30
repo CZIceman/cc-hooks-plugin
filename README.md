@@ -443,6 +443,17 @@ zprávy. Odeslání přes `codex queue` patří jen do výslovně povolené komu
 Tvrzený odesílatel v obalu sám neověřuje identitu. Zprávy přes ntfy se řídí místními
 pravidly dané relace.
 
+### 0.17.4
+
+- **Požadavky na výsledek si agent nedomýšlí** (rozhodnutí Marka 30. 11. 2026). Do sekce „Nevymýšlej si“ v `pravidla.txt`
+  přibyl bod: co má výrobek, systém nebo dokument umět a co Marek potřebuje nebo nepotřebuje, určuje Marek; co zadání
+  neříká a mění řešení, rozsah nebo cenu, je otázka pro Marka, ne předpoklad. V „Samostatné práci“ bod (c) nově zahrnuje
+  požadavky, které zadání neuvádí, a výslovně říká, že požadavek není technická věc. Důvod: 30. 11. 2026 session při návrhu
+  HW kontroléru ADAHRS vyřadila ESP32 s tvrzením „rádio v primárním přístroji nepotřebujeme“; Marek to neřekl a rádio pro
+  monitoring a konfiguraci chce. Stávající pravidlo mířilo jen na tvrzení o skutečném stavu (soubor, příkaz, verze).
+- Totéž v `codex/AGENTS.md` a `chatgpt/vlastni-pokyny.md`. Hooky pravidlo nevynucují (Stop hook nepozná domněnku od faktu).
+- Marek: nový text vlastních pokynů vložit do ChatGPT ručně; profil claude.ai (Instrukce pro Claude) upravit stejně.
+
 ### 0.17.3
 
 - **Nabídka Workflow** (rozhodnutí Marka 27. 11. 2026). Nová sekce `pravidla.txt` „Workflow (víc agentů naráz)“: má-li práce
