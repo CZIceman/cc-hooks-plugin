@@ -17,7 +17,7 @@ a `~/.claude/CLAUDE.md` se přes účet nesynchronizuje, proto jdou pravidla hoo
 | `baze-start.sh` | `SessionStart` | připomene bázi: než se začne cokoli řešit, nejdřív `pravidla` a `hledej` (levné, možná jsme to už řešili nebo víme, co nefunguje); výsledek nejdřív předložit Markovi, do báze zapisovat až po jeho reakci, jednou za téma (od 0.10.0) |
 | `pravidla-start.sh` | `SessionStart` | vloží do kontextu obsah `pravidla.txt` (komunikace česky, dokumentace průběžně, nevymýšlej si, hotovo až po ověření, nejdřív výsledek a pak zápis do báze, samostatná práce bez zbytečných dotazů, git, utrácení a volby, citlivé údaje, dílna); běží při startu, obnově i po zhuštění kontextu (bez matcheru); od 0.13.0 po zhuštění (`source` `compact`) přidá připomínku: přečíst stavový soubor, ověřit delegace a budíky, pokračovat bez dotazů |
 | `baze-precompact.sh` | `PreCompact` | od 0.13.0 **instrukce pro shrnutí** (stdout PreCompact čte model, který píše shrnutí): zadání Marka doslova, jeho rozhodnutí, hotovo/zbývá/další krok, běžící delegace a budíky s ID, cesta ke stavovému souboru, slepé uličky, co čeká na zápis do báze. Neblokuje (viz „Od 0.13.0“) |
-| `pretool-guard.py` | `PreToolUse` | **jediný strážce: okno oprávnění (`ask`) jen na nevratnou ztrátu dat, čtení tajemství a změnu nastavení Claude, ostatní výslovně povolí (`allow`)** (od 0.11.0, viz níže), brána báze a brzda zápisu do báze (od 0.10.0); od 0.12.0 zamítne `Agent` v popředí nebo bez smlouvy a dlouhé `SendMessage` bez smlouvy (dohled, viz níže) |
+| `pretool-guard.py` | `PreToolUse` | **jediný strážce: okno oprávnění (`ask`) jen na nevratnou ztrátu dat, čtení tajemství a změnu nastavení Claude, ostatní výslovně povolí (`allow`)** (od 0.11.0, viz níže), brána báze a brzda zápisu do báze (od 0.10.0); od 0.12.0 zamítne `Agent` v popředí nebo bez smlouvy a dlouhé `SendMessage` bez smlouvy (dohled, viz níže); od 0.18.0 dohoda o agentech: agent bez modelu nebo s drahým modelem mimo dohodu `deny`, nikdy okno (viz níže) |
 | `stop-guard.py` | `Stop` | po odpovědi upozorní na „hotovo“ bez příkazu/testu a na `git commit` bez dotčené dokumentace projektu (od 0.10.0; `MAREK_STOP_MODE=block` by blokoval); od 0.12.0 **vždy zablokuje, když je otevřená delegace (subagent, příkaz na pozadí, zadání jiné session) a žádný naplánovaný budík** (modul `dohled.py`, vypínač `MAREK_DOHLED=off`) |
 | `dohled-start.py` | `SessionStart` | od 0.12.0: při `resume` a `compact` vypíše otevřené delegace z minula (odvozené z přepisu session), ať je šéf před pokračováním ověří |
 | `ack-guard.py` | `UserPromptSubmit` | od 0.7.0: pozná zprávu od jiného agenta a agentovi vloží pokyn odpovědět odesílateli `[ACK] Přijato HH:MM`; nepotvrzuje potvrzení (bez smyčky); formát příchozí zprávy je zatím předpoklad (viz níže) |
@@ -168,7 +168,7 @@ z přepisů session proti `hooks/pretool-guard.py`.
   `~/.claude/plugins`, `~/.config/marek-hooks`, `/etc/claude-code`, `~/.ssh`, `~/.gnupg` (i přes Edit/Write).
 
 **Bez dotazu:** `sudo` a systémové změny (`dnf`, `systemctl`, zápis do `/etc`, `chmod`, `mount`), `git push`, běhy modelů
-a agentů, Edit/Write mimo nastavení Claude (Claude Code je umí vrátit přes checkpoint), `AskUserQuestion`.
+a agentů (o modelu agenta od 0.18.0 rozhoduje dohoda o agentech, ne okno), Edit/Write mimo nastavení Claude (Claude Code je umí vrátit přes checkpoint), `AskUserQuestion`.
 Příkazy uvnitř `ssh host '…'` a `pct exec N -- …` se hodnotí podle vzdálených datových úložišť (viz 0.11.0);
 tajemství se tam nehodnotí.
 
@@ -353,6 +353,66 @@ Winglet `1efe5b0c…`, `b406091a…`, `af1c44aa…`, `394fc24e…`, `24b4069d…
 Testy: `python3 tests/test-dohled.py` (60 případů nad syntetickými přepisy ve výše uvedeném tvaru; Stop, SessionStart, výkon, skutečné přepisy),
 doplněné případy v `tests/test-hooks.py` (Agent, SendMessage) a `tests/test-stop.py`.
 
+### Od 0.18.0: dohoda o agentech (rozhodnutí Marka, 6. 12. 2026)
+
+**Co se stalo.** 6. 12. 2026 session pustila osm subagentů nástrojem `Agent` bez parametru `model`. Zdědili model session
+(Fable) a za čtvrt hodiny vyčerpali pětihodinový limit a asi čtvrtinu týdenního. Okno oprávnění to neřeší: práce na pozadí
+(v noci) by na něm stála. **Marek rozhodl:** o modelu agenta rozhoduje dohoda, kterou potvrdil předem; hook kvůli modelu
+nikdy neotevírá okno. Platí pro každé spuštění agenta, bez vypínače (ani `MAREK_DOHLED=off`, ani `MAREK_HOOK_ALLOW=off`).
+
+**Jak se hook chová** (`pretool-guard.py`, jedna funkce `dohoda_agentu` pro všechny cesty):
+- Když agent nemá model výslovně, hook ho zamítne (`deny`): „Uveď model výslovně; bez něj agent dědí model session nebo
+  výchozí model. Model a počet agentů určuje dohoda s Markem.“
+- Když je model volný (výchozí rodiny `haiku`, `sonnet`, `luna`, `sol`, `terra`), projde jako dřív. Rodina je podřetězec
+  názvu bez ohledu na velikost písmen: `sonnet` sedí na `claude-sonnet-4-6`, `luna` na `gpt-6-luna`.
+- Když je model drahý (vše ostatní: `fable`, `opus`, `astra` i neznámý model) a platná dohoda pro tento projekt ho má
+  (a není vyčerpaný její počet), agent se spustí. Hook přičte spuštění a Markovi ukáže řádek (`systemMessage`):
+  „Spuštěn agent na modelu opus podle dohody winglet (Přepočet variant), 2. z 6.“
+- Když je drahý model mimo dohodu (žádná dohoda, jiný projekt, prošlá, vyčerpaná, jiné modely), hook ho zamítne:
+  „Model X není v dohodě o agentech pro tento projekt (<důvod>). Použij volný model (…), nebo navrhni Markovi dohodu;
+  soubor dohody mění jen Marek.“ Nikdy `ask`.
+- Když je soubor dohody nečitelný nebo neplatný (JSON, typy klíčů, datum), drahé modely se zamítnou s důvodem, volné
+  projdou (výchozí seznam).
+- Kde hook model čte: `Agent` parametr `model`; `subagent_type` `fork` běží vždy na modelu session, posuzuje se jako
+  model `fork` (dohoda ho musí mít v `modely`). `Workflow` projde jen s dohodou s `workflow: true` (jedno spuštění).
+  Dílna (`…D_lna__zadej_ukol`) parametr `vedouci`, chybí = `sonnet` (výchozí hodnota nástroje). Bash (i přes `sudo`,
+  `timeout`, `nohup`, `env`, `setsid`, `bash -c`, `ssh`): `claude -p`/`--print` s `--model X`/`--model=X`;
+  `codex exec`/`codex e` s `-m X`/`--model X`/`--model=X`/`-c model=X`. Totéž v Codexu (stejný rozbor Bash).
+- Smlouva a pozadí (B3 u 0.12.0) mají přednost; zamítnuté volání nic nepřičte a doplněné `run_in_background: true`
+  (`updatedInput`) funguje dál.
+- Počítadlo: `~/.local/state/marek-hooks/agenti-pocty.json` (`{"id dohody": počet}`), zápis pod zámkem (`fcntl.flock`,
+  souběžná volání `Agent` v jedné zprávě; test: 8 souběžných volání proti `nejvys: 3` → projdou právě 3). Počítá se podle
+  `id`: nový počet = nové `id` (nebo vyšší `nejvys`). Složka počítadla je v chráněných cestách jako soubor dohody:
+  přepsání nebo smazání počítadla nástrojem otevře okno (hook sám zapisuje přímo). Nečitelné počítadlo nebo jiná chyba
+  při počítání = drahý model se zamítne.
+
+**Soubor dohody** `~/.config/marek-hooks/agenti.json` (na každém stroji; chybí-li, platí jen volné modely). Složka je
+v chráněných cestách, takže zápis do souboru (Write, Edit, `>`, `tee`, `cp`) otevře okno: dohodu mění jen Marek.
+Session navrhne, kteří agenti, na jakých modelech a kolik; po Markově „ano“ ji zapíše a Marek zápis potvrdí v okně.
+Vzor (JSON nemá komentáře; vysvětlivky jsou pod ním):
+
+```json
+{
+  "volne": ["haiku", "sonnet", "luna", "sol", "terra"],
+  "dohody": [
+    {"id": "winglet", "projekt": "~/claude/Winglet", "ucel": "Přepočet variant", "modely": ["opus"], "nejvys": 6,
+     "plati_do": "2026-12-10"},
+    {"id": "uklid-baze", "projekt": "~/claude", "ucel": "Úklid poznámek báze", "modely": [], "workflow": true, "nejvys": 1},
+    {"id": "kontrola-astra", "ucel": "Křížová kontrola Codexem", "modely": ["astra"]}
+  ]
+}
+```
+
+- `volne`: rodiny bez dohody; klíč vynechat = výchozí seznam.
+- `id` krátké jméno; `projekt` adresář (platí pro práci v něm a pod ním; vynechat = všude); `ucel` text pro Marka;
+  `modely` rodiny; volitelně `nejvys` (nejvyšší počet spuštění), `plati_do` (datum ISO, včetně), `workflow: true`.
+- Přidat dohodu = přidat záznam; zrušit = smazat záznam (nebo `plati_do` do minulosti). Počítadlo se nemaže.
+
+**Co hook nepokrývá:** interaktivní `claude` bez `-p` a `codex` bez `exec`; navázání práce přes `SendMessage` (běžící agent
+zůstává na svém modelu); `spawn_agent` v Codexu (zda vstup nese pole s modelem, není ověřeno; kontrola se nemění); modely uvnitř skriptu
+Workflow (dohoda povolí Workflow jako celek); běhy ve smyčce nebo ve skriptu (`for …; do claude -p …`, `python3 -c`) se
+počítají jednou podle textu příkazu, resp. vůbec; `codex -p <profil>` s modelem v profilu se bere jako model neuvedený.
+
 ### Potvrzování zpráv od jiných agentů (od 0.7.0)
 
 Přes Remote Control (`SendMessage`/`ListAgents`) nechodí potvrzení o přečtení, odesílatel neví, zda zpráva dorazila.
@@ -428,7 +488,7 @@ zamítnut s příkazem `!rm …` pro Marka. Claude plugin do `~/.codex` od 0.17.
 | Kdy | Chování Codexu |
 |---|---|
 | `SessionStart` | Připomene bázi. Při `compact` připomene `HANDOFF.md`, při obnově a zhuštění upozorní na otevřené delegace zaznamenané v přepisu. |
-| `PreToolUse`, `PermissionRequest` | Bash, `apply_patch` a podporované souborové MCP nástroje používají stejná pravidla pro citlivé cesty. Strážce kontroluje i konfiguraci a přihlašovací soubory Codexu (`~/.codex/{AGENTS.md,auth.json,config.toml,hooks.json,marek-hooks,rules,plugins}` a `/etc/codex`). Codex z `PreToolUse` schvalovací okno nevyvolá, rizikovou akci proto zamítne. `PermissionRequest` schvaluje dosavadní nerizikové Bash případy. Ostatní typy ponechá Codexu. Kontrola se vztahuje na volání dostupná hookům a shell zkoumá jen jako text. |
+| `PreToolUse`, `PermissionRequest` | Bash, `apply_patch` a podporované souborové MCP nástroje používají stejná pravidla pro citlivé cesty. Strážce kontroluje i konfiguraci a přihlašovací soubory Codexu (`~/.codex/{AGENTS.md,auth.json,config.toml,hooks.json,marek-hooks,rules,plugins}` a `/etc/codex`). Codex z `PreToolUse` schvalovací okno nevyvolá, rizikovou akci proto zamítne. `PermissionRequest` schvaluje dosavadní nerizikové Bash případy. Od 0.18.0 platí i dohoda o agentech pro `codex exec` a `claude -p` v Bash (posuzuje a počítá jen `PreToolUse`). Ostatní typy ponechá Codexu. Kontrola se vztahuje na volání dostupná hookům a shell zkoumá jen jako text. |
 | Brána a brzda báze | Úspěšné `pravidla` zaznamená `PostToolUse`. V izolovaném běhu Codexu 0.171.0 s testovacím MCP předal klient hooku jméno `mcp__second_brain__pravidla`. Brána uvolní práci po dvou zamítnutích. Brzda `zapis` zachovává stávající výjimky včetně opakovaného volání a nedostupného přepisu (viz výše). |
 | `PreCompact` | Codex hookem neposkytuje instrukce modelu, který shrnuje. K navázání slouží `HANDOFF.md` a `SessionStart` po zhuštění. |
 | `Stop` | Upozornění „hotovo“ bez ověření a commit bez dokumentace hlásí přes `systemMessage`. Je-li v přepisu známá otevřená delegace, požádá o pokračování a kontrolu podle ID. Pojistka proti opakování ponechává kontrolu na jeden pokus. |
@@ -442,6 +502,22 @@ samostatný řádek `</codex-peer>`. Hook vloží pokyn k potvrzení `[ACK]` s I
 zprávy. Odeslání přes `codex queue` patří jen do výslovně povolené komunikace.
 Tvrzený odesílatel v obalu sám neověřuje identitu. Zprávy přes ntfy se řídí místními
 pravidly dané relace.
+
+### 0.18.0
+
+- **Dohoda o agentech** (rozhodnutí Marka 6. 12. 2026), viz [Od 0.18.0](#od-0180-dohoda-o-agentech-rozhodnutí-marka-6-12-2026).
+  Důvod: osm subagentů bez `model` zdědilo Fable a za čtvrt hodiny vyčerpalo pětihodinový limit (asi čtvrtinu týdenního).
+- `pretool-guard.py`: agent bez výslovného modelu `deny`; volné modely projdou; drahé jen podle
+  `~/.config/marek-hooks/agenti.json` (počítadlo `~/.local/state/marek-hooks/agenti-pocty.json`, řádek `systemMessage`),
+  jinak `deny`, nikdy okno. Cesty: `Agent` (fork = model `fork`), `Workflow`, dílna, `claude -p` a `codex exec` v Bash.
+  Bez vypínače. Obal `setsid` se nově rozbaluje jako `nohup`.
+- `pravidla.txt`: model a počet agentů určuje dohoda (Kdo deleguje, Workflow, Samostatná práce); bez Marka Codex jen
+  v mezích dohody, křížová kontrola Astrou bez dohody se odloží a ohlásí. `codex/AGENTS.md`: `codex exec`/`claude -p`
+  s výslovným modelem, drahé jen podle dohody. `chatgpt/vlastni-pokyny.md` beze změny (ChatGPT chat agenty nespouští).
+- Ověřeno testy (`tests/test-hooks.py`, dočasný HOME). **Neověřeno živě:** že Claude Code ukáže `systemMessage` u
+  `PreToolUse` s `allow` (pole je podle vestavěné dokumentace Claude Code 2.1.337 „Display a message to the user (all
+  hooks)“) a jak se chová `deny` u `Workflow`.
+- Na každém stroji je třeba založit `agenti.json` (Marek), jinak platí jen volné modely.
 
 ### 0.17.4
 

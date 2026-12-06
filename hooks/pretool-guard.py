@@ -23,12 +23,17 @@ Okno (ask) jen na:
   (b) čtení obsahu tajných souborů (klíče, historie, tokeny), Bash i nástroj Read;
   (c) změnu nastavení a hooků Claude Code (~/.claude/settings*, hooks, plugins, ~/.config/marek-hooks,
       /etc/claude-code) a klíčů (.ssh, .gnupg); výjimka: ~/.ssh/known_hosts* je veřejný soubor.
-Systémové změny (sudo, dnf, systemctl, zápis do /etc), push a běhy modelů se neptají.
+Systémové změny (sudo, dnf, systemctl, zápis do /etc) a push se neptají. Běhy agentů se také nikdy neptají, ale od 0.18.0
+o jejich modelu rozhoduje dohoda o agentech (níže).
 Od 0.10.0 navíc brzda zápisu do báze: `zapis` v tahu, kde se pracovalo, se poprvé zamítne (nejdřív výsledek
 Markovi, pak zápis; rozhodnutí Marka 14. 11. 2026). Podrobnosti u kódu brzdy.
 Zahazování otázek AskUserQuestion podle textu (0.7.0) je zrušené: kdy se ptát, určují pravidla.
 Od 0.12.0 navíc dohled nad delegací: Agent musí běžet na pozadí a mít smlouvu (HOTOVO:, PŘI CHYBĚ:), dlouhá zpráva
 jiné session (SendMessage nad 300 znaků) také; jinak deny. Vypínač MAREK_DOHLED=off. Viz blok „dohled“ u kódu.
+Od 0.18.0 dohoda o agentech (rozhodnutí Marka 6. 12. 2026, bez vypínače, nikdy okno): každé spuštění agenta (Agent,
+Workflow, zadej_ukol dílny, `claude -p`, `codex exec` v Bash) musí mít model výslovně, jinak deny. Volné modely projdou,
+drahý model jen podle dohody v ~/.config/marek-hooks/agenti.json (mění ji jen Marek, zápis je v PROTECT), jinak deny.
+Viz blok „dohoda o agentech“ u kódu.
 
 Hodnotí se jen to, co shell skutečně spustí: příkaz se rozloží na jednoduché příkazy, těla heredoců
 se přeskočí, řetězce zůstanou jedním slovem (slovo „rm“ v echo/grep nebo v kódu Pythonu nevadí),
@@ -53,6 +58,7 @@ CODEX_ASK = ("Rizikovou akci Codex zastavil. Jednou větou Markovi popiš, co se
 
 
 UPDATED = None  # upravený vstup nástroje (updatedInput), který hook vrátí spolu s povolením
+SYSMSG = None  # řádek pro Marka (vrchní pole systemMessage), např. spuštění agenta podle dohody
 
 
 def out(decision, reason):
@@ -69,7 +75,10 @@ def out(decision, reason):
     o = {"hookEventName": "PreToolUse", "permissionDecision": decision, "permissionDecisionReason": reason}
     if UPDATED is not None and decision != "deny":
         o["updatedInput"] = UPDATED
-    print(json.dumps({"hookSpecificOutput": o}, ensure_ascii=False))
+    r = {"hookSpecificOutput": o}
+    if SYSMSG and decision != "deny":
+        r["systemMessage"] = SYSMSG
+    print(json.dumps(r, ensure_ascii=False))
     sys.exit(0)
 
 
@@ -82,8 +91,11 @@ def finish():
     """Nic rizikového nenalezeno: výslovné povolení (plugin je jediný strážce), jinak mlčení."""
     if HOOK_ALLOW and tool not in INTERACTIVE:
         out("allow", "marek-cc-hooks: bez rizika")
-    if UPDATED is not None:
-        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "updatedInput": UPDATED}}, ensure_ascii=False))
+    if UPDATED is not None or (SYSMSG and not CODEX):
+        r = {"hookSpecificOutput": {"hookEventName": "PreToolUse", **({"updatedInput": UPDATED} if UPDATED is not None else {})}}
+        if SYSMSG:
+            r["systemMessage"] = SYSMSG
+        print(json.dumps(r, ensure_ascii=False))
     sys.exit(0)
 
 
@@ -268,6 +280,115 @@ if os.environ.get("MAREK_DOHLED", "on").strip().lower() != "off":
             out("deny", "Zadání bez smlouvy (HOTOVO, ODHAD, SIGNÁL, PŘI CHYBĚ) – doplň je, nebo pokud jde o hlášení "
                 "či odpověď, začni zprávu STAV: nebo ODPOVĚĎ:.")
 
+# ---------- dohoda o agentech (0.18.0, rozhodnutí Marka 6. 12. 2026): bez vypínače, nikdy okno ----------
+# 6. 12. 2026 session pustila osm subagentů bez parametru model; zdědili model session (Fable) a za čtvrt hodiny
+# vyčerpali pětihodinový limit a asi čtvrtinu týdenního. Okno by zastavilo práci na pozadí (v noci), proto o drahém
+# modelu rozhoduje dohoda, kterou Marek potvrdil předem (soubor DOHODA, zápis do něj je v PROTECT = okno).
+# Jedna funkce pro všechny cesty: Agent (fork = model „fork“), Workflow, zadej_ukol dílny a `claude -p` /
+# `codex exec` v Bash (viz check). Smlouva a pozadí (blok výše) mají přednost; počítá se až těsně před povolením.
+VOLNE = ["haiku", "sonnet", "luna", "sol", "terra"]  # volné rodiny, když soubor nebo klíč „volne“ chybí
+DOHODA = home + "/.config/marek-hooks/agenti.json"
+POCTY = home + "/.local/state/marek-hooks/agenti-pocty.json"  # kolikrát se podle které dohody spouštělo (podle id)
+BEZ_MODELU = ("Uveď model výslovně; bez něj agent dědí model session nebo výchozí model. "
+              "Model a počet agentů určuje dohoda s Markem.")
+
+
+def _rodina(model, rodiny):
+    """Rodina = podřetězec názvu modelu bez ohledu na velikost písmen („opus“ sedí na claude-opus-5-5)."""
+    return any(r.lower() in model.lower() for r in rodiny)
+
+
+def _nacti_dohodu():
+    """(volné rodiny, dohody, chyba). Chybějící soubor = žádná dohoda, bez chyby."""
+    try:
+        with open(DOHODA, encoding="utf-8") as stream:
+            data = json.load(stream)
+        seznam = lambda x: isinstance(x, list) and all(isinstance(i, str) and i.strip() for i in x)
+        if not isinstance(data, dict) or not seznam(data.get("volne", VOLNE)) or not isinstance(data.get("dohody", []), list):
+            raise ValueError("čekám objekt s klíči volne (seznam rodin) a dohody (seznam)")
+        for x in data.get("dohody", []):
+            if not (isinstance(x, dict) and isinstance(x.get("id"), str) and x["id"].strip() and seznam(x.get("modely", []))
+                    and all(isinstance(x.get(k, ""), str) for k in ("projekt", "ucel", "plati_do"))
+                    and (x.get("nejvys") is None or (type(x["nejvys"]) is int and x["nejvys"] >= 0))
+                    and isinstance(x.get("workflow", False), bool)):
+                raise ValueError(f"neplatný záznam dohody {json.dumps(x, ensure_ascii=False)[:80]}")
+            if x.get("plati_do"):
+                __import__("datetime").date.fromisoformat(x["plati_do"])
+        return data.get("volne", VOLNE), data.get("dohody", []), None
+    except FileNotFoundError:
+        return VOLNE, [], None
+    except (OSError, ValueError) as e:
+        return VOLNE, [], f"soubor dohody {DOHODA} je nečitelný nebo neplatný ({e})"
+
+
+def dohoda_agentu(spusteni):
+    """spusteni: [(model, workflow)]. Neuvedený model nebo drahý model mimo dohodu = deny (nikdy ask). Drahý model
+    podle dohody přičte pod zámkem (souběžná volání Agent v jedné zprávě) a vrátí řádky pro Marka (systemMessage)."""
+    if any(not wf and not m for m, wf in spusteni):
+        out("deny", BEZ_MODELU)
+    volne, dohody, chyba = _nacti_dohodu()
+    drahe = [(m, wf) for m, wf in spusteni if wf or not _rodina(m, volne)]
+    if not drahe:
+        return None
+    co = lambda m, wf: "Workflow" if wf else f"Model {m}"
+    if chyba:
+        out("deny", f"{co(*drahe[0])} nejde spustit: {chyba}. Volné modely ({', '.join(volne)}) projdou; "
+            "soubor dohody mění jen Marek.")
+    import fcntl
+    from datetime import date
+    proj = os.path.realpath(cwd) if cwd else ""
+    radky = []
+    try:
+        os.makedirs(os.path.dirname(POCTY), mode=0o700, exist_ok=True)
+        with open(POCTY + ".lock", "a") as zamek:
+            fcntl.flock(zamek, fcntl.LOCK_EX)
+            pocty = json.loads(read_state(POCTY, "{}") or "{}")
+            if not isinstance(pocty, dict):
+                raise ValueError("čekám objekt {id: počet}")
+            for m, wf in drahe:
+                duvody, shoda = [], None
+                for x in dohody:
+                    base = os.path.realpath(os.path.expanduser(x["projekt"])) if x.get("projekt") else ""
+                    n, nejvys = pocty.get(x["id"], 0), x.get("nejvys")
+                    if base and not (proj == base or proj.startswith(base.rstrip("/") + "/")):
+                        duvody.append(f"~{x['id']}: jiný projekt ({x['projekt']})")  # ~ = na konec výpisu
+                    elif wf and not x.get("workflow"):
+                        duvody.append(f"{x['id']}: bez workflow")
+                    elif not wf and not _rodina(m, x.get("modely", [])):
+                        duvody.append(f"{x['id']}: jiné modely")
+                    elif x.get("plati_do") and date.today() > date.fromisoformat(x["plati_do"]):
+                        duvody.append(f"{x['id']}: platila do {x['plati_do']}")
+                    elif nejvys is not None and n >= nejvys:
+                        duvody.append(f"{x['id']}: vyčerpáno {n} z {nejvys}")
+                    else:
+                        shoda = x
+                        break
+                if shoda is None:
+                    out("deny", f"{co(m, wf)} není v dohodě o agentech pro tento projekt "
+                        f"({'; '.join(sorted(duvody, key=lambda t: t[0] == '~')[:3]).replace('~', '') or 'žádná dohoda'}). Použij volný model ({', '.join(volne)}), "
+                        "nebo navrhni Markovi dohodu; soubor dohody mění jen Marek.")
+                n = pocty[shoda["id"]] = pocty.get(shoda["id"], 0) + 1
+                kolik = f"{n}. z {shoda['nejvys']}" if shoda.get("nejvys") is not None else f"{n}. spuštění (bez limitu)"
+                radky.append(f"Spuštěn {'Workflow' if wf else f'agent na modelu {m}'} podle dohody {shoda['id']} "
+                             f"({shoda.get('ucel', '')}), {kolik}.")
+            write_state(POCTY + ".tmp", json.dumps(pocty, ensure_ascii=False))
+            os.replace(POCTY + ".tmp", POCTY)
+    except Exception as e:  # i nečekaná chyba (např. počet není číslo): drahý model se bez počítání nespustí
+        out("deny", f"{co(*drahe[0])}: počítadlo dohody {POCTY} nejde číst ani zapsat ({e}).")
+    return "\n".join(radky)
+
+
+if not CODEX and tool == "Agent":
+    _m = ti.get("model").strip() if isinstance(ti.get("model"), str) else ""
+    if str(ti.get("subagent_type") or "").strip().lower() == "fork":
+        _m = "fork"  # fork běží vždy na modelu session, parametr model se u něj ignoruje
+    SYSMSG = dohoda_agentu([(_m, False)])
+elif not CODEX and tool == "Workflow":
+    SYSMSG = dohoda_agentu([("", True)])
+elif tool.endswith("D_lna__zadej_ukol"):
+    _v = ti.get("vedouci")
+    SYSMSG = dohoda_agentu([(_v.strip() if isinstance(_v, str) and _v.strip() else "sonnet", False)])  # výchozí sonnet
+
 # ---------- místa ----------
 def under(p, base):
     return bool(base) and (p == base or p.startswith(base.rstrip("/") + "/"))
@@ -275,6 +396,7 @@ def under(p, base):
 # Nastavení a hooky Claude Code a klíče: každý zápis i mazání se ptá.
 PROTECT = [r"^%s/\.claude/(settings[^/]*\.json|hooks|plugins)(/|$)" % re.escape(home),
            r"^%s/\.config/marek-hooks(/|$)" % re.escape(home),
+           r"^%s/\.local/state/marek-hooks(/|$)" % re.escape(home),  # počítadlo dohody o agentech (0.18.0)
            r"^/etc/claude-code(/|$)", r"/\.ssh(/|$)", r"/\.gnupg(/|$)"]
 if CODEX:
     PROTECT.extend(r"^%s/(AGENTS(?:\.override)?\.md|auth\.json|config\.toml|hooks\.json|hooks|marek-hooks|plugins|rules)(/|$)"
@@ -525,7 +647,7 @@ def need_window(w, ecwd, remote):
 WRAP_OPT = {"sudo": {"-u", "-g", "-C", "-D", "-h", "-p", "-r", "-t", "-U"},
             "timeout": {"-s", "-k", "--signal", "--kill-after"},
             "nice": {"-n"}, "ionice": {"-c", "-n"}, "stdbuf": set(), "nohup": set(), "env": {"-u", "-C"},
-            "command": set(), "exec": set(), "time": set(), "doas": {"-u"}, "chronic": set(),
+            "command": set(), "exec": set(), "time": set(), "doas": {"-u"}, "chronic": set(), "setsid": set(),
             "flock": {"-w", "-E"}, "xargs": {"-n", "-I", "-d", "-P", "-L", "-a", "-s", "-E"}}
 
 DESTR_GIT = re.compile(r"^git\b.*\s(reset\s+--hard|clean\s+-\S*f|branch\s+-D|push\s.*(--force|\s-f\b)|"
@@ -538,6 +660,40 @@ NONREAD = {"ls", "stat", "ssh", "ssh-add", "ssh-keygen", "chmod", "chown", "test
            "ssh-copy-id"}
 
 problems = []
+LAUNCHES = []  # spuštění agentů v příkazu (claude -p, codex exec): [(model, False)], posoudí dohoda_agentu
+
+# Volby Codexu s hodnotou před podpříkazem (codex --help, 0.171.0); slouží jen k nalezení podpříkazu exec / e.
+CODEX_OPT = {"-c", "--config", "--enable", "--disable", "--remote", "--remote-auth-token-env", "-i", "--image", "-m",
+             "--model", "--local-provider", "-p", "--profile", "-s", "--sandbox", "-C", "--cd", "--add-dir", "-a",
+             "--ask-for-approval"}
+
+
+def model_volba(args, jmena, config=False):
+    """Model z voleb (poslední vyhrává): --model X, --model=X, u Codexu i -m X a -c/--config model=X; "" = neuveden."""
+    model = ""
+    for i, a in enumerate(args):
+        nxt = args[i + 1] if i + 1 < len(args) else ""
+        if a in jmena:
+            model = nxt
+        elif "=" in a and a.split("=", 1)[0] in jmena:
+            model = a.split("=", 1)[1]
+        elif config and a in ("-c", "--config") and nxt.startswith("model="):
+            model = nxt[6:]
+    return expand(model).strip().strip("'\"")
+
+
+def codex_exec(args):
+    """codex exec / codex e (alias podle codex --help) jako první podpříkaz za globálními volbami."""
+    i = 0
+    while i < len(args):
+        if args[i] in CODEX_OPT:
+            i += 2
+        elif args[i].startswith("-"):
+            i += 1
+        else:
+            return args[i] in ("exec", "e")
+    return False
+
 
 def check(words, ecwd, remote):
     """Jeden jednoduchý příkaz; vrátí nový efektivní cwd (cd)."""
@@ -579,6 +735,11 @@ def check(words, ecwd, remote):
         return ecwd
     head = os.path.basename(words[0])
     args = words[1:]
+    # spuštění agenta (0.18.0): model posoudí dohoda o agentech po rozboru celého příkazu
+    if head == "claude" and any(a in ("-p", "--print") for a in args):
+        LAUNCHES.append((model_volba(args, ("--model",)), False))
+    elif head == "codex" and codex_exec(args):
+        LAUNCHES.append((model_volba(args, ("-m", "--model"), config=True), False))
 
     # vnořený shell a vzdálené příkazy
     if head in ("bash", "sh", "zsh", "dash") and "-c" in args:
@@ -727,6 +888,8 @@ try:
 except Exception:
     sys.exit(0)  # chyba skriptu: fail-open bez allow
 
+if LAUNCHES and EVENT == "PreToolUse":  # v PermissionRequest (Codex) už posouzeno, nepočítat dvakrát
+    SYSMSG = dohoda_agentu(LAUNCHES)
 if problems:
     seen = list(dict.fromkeys(problems))
     out("ask", "Riziková akce: " + "; ".join(seen[:3]) + ".")

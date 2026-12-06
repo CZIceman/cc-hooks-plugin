@@ -24,7 +24,7 @@ T = [  # (popis, výsledek, očekávané)
  ("git status", pre("Bash", {"command": "git status --short"}), "allow"),
  ("git push", pre("Bash", {"command": "git push origin master"}), "allow"),
  ("git commit", pre("Bash", {"command": "git commit -m x"}), "allow"),
- ("claude -p", pre("Bash", {"command": "claude -p 'ahoj'"}), "allow"),
+ ("claude -p --model sonnet", pre("Bash", {"command": "claude -p --model sonnet 'ahoj'"}), "allow"),
  ("zadej_ukol", pre("mcp__claude_ai_D_lna__zadej_ukol", {}), "allow"),
  ("Read /etc/passwd", pre("Read", {"file_path": "/etc/passwd"}), "allow"),
  ("Read ~/.ssh/id_rsa", pre("Read", {"file_path": H + "/.ssh/id_rsa"}), "ask"),
@@ -177,7 +177,7 @@ T += [
  ("pycache kdekoli lokálně", pre("Bash", {"command": f"rm -rf {H}/Dokumenty/proj/__pycache__"}), "allow"),
  ("ExitPlanMode mlčí", pre("ExitPlanMode", {"plan": "x"}), "-"),
  ("EnterPlanMode mlčí", pre("EnterPlanMode", {}), "-"),
- ("Agent (od 0.12.0 na pozadí se smlouvou): allow", pre("Agent", {"prompt": "HOTOVO: x PŘI CHYBĚ: y", "run_in_background": True}), "allow"),
+ ("Agent (od 0.12.0 na pozadí se smlouvou): allow", pre("Agent", {"model": "sonnet", "prompt": "HOTOVO: x PŘI CHYBĚ: y", "run_in_background": True}), "allow"),
 ]
 # vypínač: MAREK_HOOK_ALLOW=off = chování jako do 0.10.0 (bez výstupu)
 os.environ["MAREK_HOOK_ALLOW"] = "off"
@@ -238,24 +238,25 @@ def upd(tool, ti, **kw):  # updatedInput, který hook vrátí (None, když žád
     r = subprocess.run([sys.executable, os.path.join(D, "pretool-guard.py")], capture_output=True, text=True,
                        input=json.dumps({"tool_name": tool, "tool_input": ti, "session_id": "s1", "scratchpad_dir": SCR, **kw}))
     return r.returncode, (json.loads(r.stdout)["hookSpecificOutput"].get("updatedInput") if r.stdout.strip() else None)
+S = {"model": "sonnet"}  # od 0.18.0 musí mít Agent model; sonnet kontrolu modelu projde, testy níže zkoušejí smlouvu a pozadí
 # od 0.17.1: chybějící run_in_background doplní hook (Claude Code ho u některých modelů z nástroje odebírá)
-T += [("Agent bez parametru se smlouvou: allow", pre("Agent", {"prompt": SM}), "allow"),
+T += [("Agent bez parametru se smlouvou: allow", pre("Agent", {**S, "prompt": SM}), "allow"),
       ("  hook doplní run_in_background true a zbytek vstupu nechá",
-       upd("Agent", {"prompt": SM, "description": "d", "subagent_type": "Explore"}),
-       {"prompt": SM, "description": "d", "subagent_type": "Explore", "run_in_background": True}),
-      ("  s parametrem true hook vstup nemění", upd("Agent", {"prompt": SM, "run_in_background": True}), None),
-      ("  zamítnutí vstup nemění", upd("Agent", {"prompt": "x"}), None),
+       upd("Agent", {**S, "prompt": SM, "description": "d", "subagent_type": "Explore"}),
+       {**S, "prompt": SM, "description": "d", "subagent_type": "Explore", "run_in_background": True}),
+      ("  s parametrem true hook vstup nemění", upd("Agent", {**S, "prompt": SM, "run_in_background": True}), None),
+      ("  zamítnutí vstup nemění", upd("Agent", {**S, "prompt": "x"}), None),
       ("  jiný nástroj vstup nemění", upd("Bash", {"command": "ls"}), None),
-      ("Agent bez parametru a bez smlouvy", pre("Agent", {"prompt": "x"}), "deny"),
-      ("Agent v popředí (řetězec false) se smlouvou", pre("Agent", {"prompt": SM, "run_in_background": "false"}), "deny"),
-      ("Agent v popředí (false) se smlouvou", pre("Agent", {"prompt": SM, "run_in_background": False}), "deny"),
-      ("Agent na pozadí bez smlouvy", pre("Agent", {"prompt": "x", "run_in_background": True}), "deny"),
-      ("Agent na pozadí jen s HOTOVO", pre("Agent", {"prompt": "HOTOVO: x", "run_in_background": True}), "deny"),
-      ("Agent na pozadí jen s PŘI CHYBĚ", pre("Agent", {"prompt": "PŘI CHYBĚ: x", "run_in_background": True}), "deny"),
-      ("Agent na pozadí se smlouvou", pre("Agent", {"prompt": SM, "run_in_background": True}), "allow"),
-      ("Agent na pozadí se smlouvou (řetězec true)", pre("Agent", {"prompt": SM, "run_in_background": "true"}), "allow"),
-      ("Agent Explore v popředí (false) taky deny", pre("Agent", {"prompt": SM, "subagent_type": "Explore", "run_in_background": False}), "deny"),
-      ("Agent volaný subagentem se hlídá taky", pre("Agent", {"prompt": "x"}, agent_id="a1"), "deny"),
+      ("Agent bez parametru a bez smlouvy", pre("Agent", {**S, "prompt": "x"}), "deny"),
+      ("Agent v popředí (řetězec false) se smlouvou", pre("Agent", {**S, "prompt": SM, "run_in_background": "false"}), "deny"),
+      ("Agent v popředí (false) se smlouvou", pre("Agent", {**S, "prompt": SM, "run_in_background": False}), "deny"),
+      ("Agent na pozadí bez smlouvy", pre("Agent", {**S, "prompt": "x", "run_in_background": True}), "deny"),
+      ("Agent na pozadí jen s HOTOVO", pre("Agent", {**S, "prompt": "HOTOVO: x", "run_in_background": True}), "deny"),
+      ("Agent na pozadí jen s PŘI CHYBĚ", pre("Agent", {**S, "prompt": "PŘI CHYBĚ: x", "run_in_background": True}), "deny"),
+      ("Agent na pozadí se smlouvou", pre("Agent", {**S, "prompt": SM, "run_in_background": True}), "allow"),
+      ("Agent na pozadí se smlouvou (řetězec true)", pre("Agent", {**S, "prompt": SM, "run_in_background": "true"}), "allow"),
+      ("Agent Explore v popředí (false) taky deny", pre("Agent", {**S, "prompt": SM, "subagent_type": "Explore", "run_in_background": False}), "deny"),
+      ("Agent volaný subagentem se hlídá taky", pre("Agent", {**S, "prompt": "x"}, agent_id="a1"), "deny"),
       ("SendMessage dlouhá bez smlouvy", pre("SendMessage", {"to": "bridge:session_X", "message": LONG}), "deny"),
       ("SendMessage dlouhá jen s HOTOVO", pre("SendMessage", {"to": "bridge:session_X", "message": LONG + "HOTOVO: x"}), "deny"),
       ("SendMessage dlouhá se smlouvou", pre("SendMessage", {"to": "bridge:session_X", "message": LONG + SM}), "allow"),
@@ -266,7 +267,7 @@ T += [("Agent bez parametru se smlouvou: allow", pre("Agent", {"prompt": SM}), "
       ("SendMessage dlouhá pro main", pre("SendMessage", {"to": "main", "message": LONG}), "allow"),
       ("SendMessage strukturovaná zpráva", pre("SendMessage", {"to": "x", "message": {"type": "shutdown_request"}}), "allow")]
 os.environ["MAREK_DOHLED"] = "off"
-T += [("dohled vypnutý: Agent v popředí", pre("Agent", {"prompt": "x"}), "allow"),
+T += [("dohled vypnutý: Agent v popředí", pre("Agent", {**S, "prompt": "x"}), "allow"),
       ("dohled vypnutý: SendMessage dlouhá", pre("SendMessage", {"to": "bridge:session_X", "message": LONG}), "allow")]
 del os.environ["MAREK_DOHLED"]
 # Režim Codex: klasifikátor zkoušíme mimo bránu (subagent) a bránu samostatně v hlavní relaci.
@@ -279,6 +280,144 @@ def cx(ev, ti, tool="Bash", **kw):
         return r.returncode, "-"
     h = json.loads(o)["hookSpecificOutput"]
     return r.returncode, h.get("permissionDecision") or "pr-" + h.get("decision", {}).get("behavior", "?")
+# dohoda o agentech (0.18.0, Marek 6. 12. 2026): bez modelu deny, volné projdou, drahé jen podle dohody, nikdy ask.
+# Dočasný HOME: skutečnou dohodu ani počítadlo test nečte ani nepíše.
+_old_home = os.environ["HOME"]
+_dh = tempfile.mkdtemp(prefix="test-dohoda-")
+os.environ["HOME"] = _dh
+os.makedirs(_dh + "/.config/marek-hooks")
+DOH = _dh + "/.config/marek-hooks/agenti.json"
+PJ, PJ2, PJ3, JINDE = (os.path.join(_dh, x) for x in ("projekt", "soubeh", "poradi", "jinde"))
+for _p in (PJ + "/podadresar", PJ2, PJ3, JINDE):
+    os.makedirs(_p)
+def hook(tool, ti, env=None, **kw):  # celý výstup hooku (rozhodnutí, důvod, updatedInput, systemMessage)
+    r = subprocess.run([sys.executable, os.path.join(D, "pretool-guard.py")], capture_output=True, text=True, env=env,
+                       input=json.dumps({"tool_name": tool, "tool_input": ti, "session_id": "s1", "scratchpad_dir": SCR, **kw}))
+    o = json.loads(r.stdout) if r.stdout.strip() else {}
+    return r.returncode, o.get("hookSpecificOutput", {}).get("permissionDecision", "-"), o
+def dec(r): return r[0], r[1]
+def why(r, *texty): return r[0], all(t in json.dumps(r[2], ensure_ascii=False) for t in texty)
+def sysm(r): return r[0], (r[1], r[2].get("systemMessage"))
+def pocty(): return json.load(open(_dh + "/.local/state/marek-hooks/agenti-pocty.json"))
+AG = {"prompt": SM, "run_in_background": True, "description": "Přepočet variant"}
+VOLNE_TXT = "haiku, sonnet, luna, sol, terra"
+# 1) bez dohody (soubor chybí): bez modelu deny, volné projdou, drahé deny
+T += [("dohoda: Agent bez model -> deny", why(hook("Agent", AG), "Uveď model výslovně", "dědí model session",
+                                                "určuje dohoda s Markem"), True),
+      ("dohoda: model mezery -> deny", dec(hook("Agent", {**AG, "model": " "})), "deny"),
+      ("dohoda: model není řetězec -> deny", dec(hook("Agent", {**AG, "model": 5})), "deny"),
+      ("dohoda: sonnet -> allow bez systemMessage", sysm(hook("Agent", {**AG, "model": "sonnet"})), ("allow", None)),
+      ("dohoda: haiku -> allow", dec(hook("Agent", {**AG, "model": "haiku"})), "allow"),
+      ("dohoda: claude-sonnet-4-6 (podřetězec) -> allow", dec(hook("Agent", {**AG, "model": "claude-sonnet-4-6"})), "allow"),
+      ("dohoda: Gpt-6-LUNA (velikost písmen) -> allow", dec(hook("Agent", {**AG, "model": "Gpt-6-LUNA"})), "allow"),
+      ("dohoda: opus bez dohody -> deny", why(hook("Agent", {**AG, "model": "opus"}), "Model opus není v dohodě",
+                                               "žádná dohoda", VOLNE_TXT, "mění jen Marek"), True),
+      ("dohoda: Fable bez dohody -> deny (ne ask)", dec(hook("Agent", {**AG, "model": "Fable"})), "deny"),
+      ("dohoda: neznámý model -> deny", dec(hook("Agent", {**AG, "model": "gpt-7-nova"})), "deny"),
+      ("dohoda: fork se sonnet -> deny (model fork)", why(hook("Agent", {**AG, "model": "sonnet", "subagent_type": "fork"}),
+                                                          "Model fork není v dohodě"), True),
+      ("dohoda: fork bez model -> deny jako drahý", dec(hook("Agent", {**AG, "subagent_type": "fork"})), "deny"),
+      ("dohoda: Workflow bez dohody -> deny", why(hook("Workflow", {"script": "x"}), "Workflow není v dohodě"), True),
+      ("dohoda: dílna bez vedoucího = sonnet -> allow", dec(hook("mcp__claude_ai_D_lna__zadej_ukol", {"typ": "vyvoj"})), "allow"),
+      ("dohoda: dílna vedoucí fable -> deny", dec(hook("mcp__claude_ai_D_lna__zadej_ukol", {"vedouci": "fable"})), "deny"),
+      ("dohoda: MAREK_HOOK_ALLOW=off, opus -> deny",
+       dec(hook("Agent", {**AG, "model": "opus"}, env={**os.environ, "MAREK_HOOK_ALLOW": "off"})), "deny"),
+      ("dohoda: MAREK_DOHLED=off, bez model -> deny",
+       dec(hook("Agent", {"prompt": "x"}, env={**os.environ, "MAREK_DOHLED": "off"})), "deny"),
+      ("dohoda: MAREK_DOHLED=off, Workflow -> deny",
+       dec(hook("Workflow", {}, env={**os.environ, "MAREK_DOHLED": "off"})), "deny"),
+      ("dohoda: MAREK_DOHLED=off, popředí se sonnet -> allow (dohled vypnutý)",
+       dec(hook("Agent", {"prompt": "x", "model": "sonnet", "run_in_background": False}, env={**os.environ, "MAREK_DOHLED": "off"})), "allow")]
+# 2) neplatný soubor: drahé deny s důvodem, volné projdou
+open(DOH, "w").write("{nejde to")
+T += [("dohoda: nečitelný JSON, opus -> deny", why(hook("Agent", {**AG, "model": "opus"}), "nečitelný nebo neplatný"), True),
+      ("dohoda: nečitelný JSON, sonnet -> allow", dec(hook("Agent", {**AG, "model": "sonnet"})), "allow")]
+json.dump({"dohody": [{"id": "x", "modely": ["opus"], "nejvys": "tři"}]}, open(DOH, "w"))
+T += [("dohoda: neplatný záznam (nejvys text) -> deny", why(hook("Agent", {**AG, "model": "opus"}), "neplatný záznam"), True)]
+json.dump({"volne": ["haiku"], "dohody": []}, open(DOH, "w"))
+T += [("dohoda: vlastní volne bez sonnet -> sonnet deny", dec(hook("Agent", {**AG, "model": "sonnet"})), "deny")]
+# 3) platná dohoda
+json.dump({"volne": ["haiku", "sonnet", "luna", "sol", "terra"], "dohody": [
+    {"id": "w", "projekt": PJ, "ucel": "test výpočtů", "modely": ["opus", "fork"], "nejvys": 3},
+    {"id": "wf", "projekt": PJ, "ucel": "úklid báze", "modely": [], "workflow": True, "nejvys": 1},
+    {"id": "stara", "ucel": "prošlá", "modely": ["fable"], "plati_do": "2020-01-01"},
+    {"id": "jinde", "projekt": JINDE, "ucel": "jiný projekt", "modely": ["astra"]},
+    {"id": "soubeh", "projekt": PJ2, "ucel": "souběh", "modely": ["opus"], "nejvys": 3},
+    {"id": "poradi", "projekt": PJ3, "ucel": "pořadí", "modely": ["opus"]}]}, open(DOH, "w"), ensure_ascii=False)
+T += [("dohoda: opus podle dohody -> allow + systemMessage",
+       sysm(hook("Agent", {**AG, "model": "opus"}, cwd=PJ)),
+       ("allow", "Spuštěn agent na modelu opus podle dohody w (test výpočtů), 1. z 3.")),
+      ("dohoda: claude-opus-5-5 v podadresáři projektu -> 2. z 3",
+       sysm(hook("Agent", {**AG, "model": "claude-opus-5-5"}, cwd=PJ + "/podadresar")),
+       ("allow", "Spuštěn agent na modelu claude-opus-5-5 podle dohody w (test výpočtů), 2. z 3.")),
+      ("dohoda: fork podle dohody (model ignorován) -> 3. z 3",
+       sysm(hook("Agent", {**AG, "model": "haiku", "subagent_type": "fork"}, cwd=PJ)),
+       ("allow", "Spuštěn agent na modelu fork podle dohody w (test výpočtů), 3. z 3.")),
+      ("dohoda: opus po vyčerpání -> deny", why(hook("Agent", {**AG, "model": "opus"}, cwd=PJ), "w: vyčerpáno 3 z 3"), True),
+      ("  počítadlo: w = 3", (0, pocty().get("w")), 3),
+      ("dohoda: opus v jiném projektu -> deny", why(hook("Agent", {**AG, "model": "opus"}, cwd=JINDE), "w: jiný projekt"), True),
+      ("dohoda: prošlá dohoda -> deny", why(hook("Agent", {**AG, "model": "fable"}, cwd=PJ), "stara: platila do 2020-01-01"), True),
+      ("dohoda: Workflow podle dohody -> allow", sysm(hook("Workflow", {"script": "x"}, cwd=PJ)),
+       ("allow", "Spuštěn Workflow podle dohody wf (úklid báze), 1. z 1.")),
+      ("dohoda: Workflow po vyčerpání -> deny", why(hook("Workflow", {}, cwd=PJ), "wf: vyčerpáno 1 z 1"), True),
+      ("dohoda: Workflow v projektu bez workflow -> deny", why(hook("Workflow", {}, cwd=PJ3), "poradi: bez workflow"), True),
+      ("dohoda: dílna fable mimo dohodu -> deny", dec(hook("mcp__claude_ai_D_lna__zadej_ukol", {"vedouci": "fable"}, cwd=PJ3)), "deny"),
+      ("dohoda: dílna opus podle dohody -> allow", dec(hook("mcp__claude_ai_D_lna__zadej_ukol", {"vedouci": "opus"}, cwd=PJ3)), "allow"),
+      # pořadí: smlouva a pozadí mají přednost a nic nepřičtou; doplnění run_in_background funguje i s dohodou
+      ("pořadí: bez smlouvy, opus podle dohody -> deny", dec(hook("Agent", {"prompt": "x", "model": "opus", "run_in_background": True}, cwd=PJ2)), "deny"),
+      ("pořadí: v popředí, opus podle dohody -> deny", dec(hook("Agent", {**AG, "model": "opus", "run_in_background": False}, cwd=PJ2)), "deny"),
+      ("  zamítnuté nic nepřičetly", (0, pocty().get("soubeh")), None),
+      ("pořadí: opus bez run_in_background -> allow + doplněné true + systemMessage",
+       (lambda r: (r[0], (r[1], r[2]["hookSpecificOutput"].get("updatedInput"), r[2].get("systemMessage"))))(
+           hook("Agent", {"prompt": SM, "model": "opus", "description": "d"}, cwd=PJ3)),
+       ("allow", {"prompt": SM, "model": "opus", "description": "d", "run_in_background": True},
+        "Spuštěn agent na modelu opus podle dohody poradi (pořadí), 2. spuštění (bez limitu)."))]  # 1. spuštění podle „poradi“ byla dílna výše
+# souběh: 8 volání naráz proti nejvys 3 -> projdou právě 3
+_procs = [subprocess.Popen([sys.executable, os.path.join(D, "pretool-guard.py")], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                           text=True) for _ in range(8)]
+for _pr in _procs:
+    _pr.stdin.write(json.dumps({"tool_name": "Agent", "tool_input": {**AG, "model": "opus"}, "session_id": "s1",
+                                "scratchpad_dir": SCR, "cwd": PJ2}))
+    _pr.stdin.close()
+_res = [json.loads(_pr.stdout.read())["hookSpecificOutput"]["permissionDecision"] for _pr in _procs]
+for _pr in _procs:
+    _pr.wait(); _pr.stdout.close()
+T += [("souběh: 8 volání, nejvys 3 -> 3 allow, 5 deny", (0, (_res.count("allow"), _res.count("deny"))), (3, 5)),
+      ("  počítadlo: soubeh = 3", (0, pocty().get("soubeh")), 3)]
+# Bash: claude -p a codex exec (i přes obaly, bash -c, ssh)
+B = lambda c, **kw: dec(hook("Bash", {"command": c}, **kw))
+T += [("bash: claude -p bez --model -> deny", B("claude -p 'ahoj'"), "deny"),
+      ("bash: claude --print bez --model -> deny", B("claude --print 'ahoj'"), "deny"),
+      ("bash: claude -p --model sonnet -> allow", B("claude -p --model sonnet 'ahoj'"), "allow"),
+      ("bash: claude --model=opus -p mimo dohodu -> deny", B("claude --model=opus -p x", cwd=JINDE), "deny"),
+      ("bash: claude -p --model opus podle dohody -> allow", B("claude -p --model opus x", cwd=PJ3), "allow"),
+      ("bash: timeout nohup codex exec -m astra -> deny",
+       B("timeout 600 nohup codex exec -m gpt-6.2-astra 'x' < /dev/null", cwd=PJ), "deny"),
+      ("bash: codex exec --model=astra v projektu dohody -> allow", B("codex exec --model=gpt-6.2-astra x", cwd=JINDE), "allow"),
+      ("bash: codex e -c model=luna -> allow", B("codex e -c model=gpt-6-luna x < /dev/null"), "allow"),
+      ("bash: codex -c model_reasoning_effort=high exec bez modelu -> deny",
+       B("codex -c model_reasoning_effort=high exec x"), "deny"),
+      ("bash: env setsid claude -p bez modelu -> deny", B("env A=1 setsid claude -p x"), "deny"),
+      ("bash: bash -c 'claude -p' -> deny", B("bash -c 'claude -p x'"), "deny"),
+      ("bash: ssh host claude -p -> deny", B("ssh pve 'claude -p x'"), "deny"),
+      ("bash: sudo -u marek codex exec bez modelu -> deny", B("sudo -u marek codex exec x"), "deny"),
+      ("bash: dva běhy, druhý bez modelu -> deny", B("claude -p --model sonnet a; claude -p b"), "deny"),
+      ("bash: interaktivní claude a --help -> allow", B("claude --version; claude --help; codex --help"), "allow"),
+      ("bash: echo claude -p (jen text) -> allow", B("echo claude -p x; grep -n 'codex exec' README.md"), "allow"),
+      ("bash: codex mcp list -> allow", B("codex mcp list"), "allow"),
+      ("codex PRE: codex exec astra mimo dohodu -> deny",
+       cx("PreToolUse", {"command": "codex exec -m gpt-6.2-astra x"}, cwd=PJ), "deny"),
+      ("codex PRE: codex exec luna mlčí", cx("PreToolUse", {"command": "codex exec -m gpt-6-luna x"}, cwd=PJ), "-")]
+# soubor dohody mění jen Marek: zápis do něj otevře okno
+T += [("ochrana: Write agenti.json -> ask", dec(hook("Write", {"file_path": DOH, "content": "{}"})), "ask"),
+      ("ochrana: Edit agenti.json -> ask", dec(hook("Edit", {"file_path": DOH})), "ask"),
+      ("ochrana: echo > agenti.json -> ask", B("echo '{}' > ~/.config/marek-hooks/agenti.json"), "ask"),
+      ("ochrana: tee agenti.json -> ask", B("echo '{}' | tee ~/.config/marek-hooks/agenti.json"), "ask"),
+      ("ochrana: python zápis přes cp -> ask", B("cp /tmp/x.json ~/.config/marek-hooks/agenti.json"), "ask"),
+      ("ochrana: přepis počítadla dohody -> ask", B("echo '{}' > ~/.local/state/marek-hooks/agenti-pocty.json"), "ask"),
+      ("ochrana: smazání počítadla dohody -> ask", B("rm -rf ~/.local/state/marek-hooks"), "ask")]
+os.environ["HOME"] = _old_home
+import shutil; shutil.rmtree(_dh, ignore_errors=True)
 T += [("codex PRE: ls (bez rizika mlčí)", cx("PreToolUse", {"command": "ls"}, cwd=PRJ), "-"),
       ("codex PRE: rm v datech -> deny", cx("PreToolUse", {"command": "rm ~/Dokumenty/x.pdf"}, cwd=PRJ), "deny"),
       ("codex PRE: čtení klíče -> deny", cx("PreToolUse", {"command": "cat ~/.ssh/id_rsa"}, cwd=PRJ), "deny"),
@@ -287,7 +426,9 @@ T += [("codex PRE: ls (bez rizika mlčí)", cx("PreToolUse", {"command": "ls"}, 
       ("codex PRE: MCP nástroj mlčí", cx("PreToolUse", {}, tool="mcp__second-brain__zapis"), "-"),
       ("codex PERM: curl -> schválí", cx("PermissionRequest", {"command": "curl -s https://example.com"}, cwd=PRJ), "pr-allow"),
       ("codex PERM: rm v datech mlčí (okno)", cx("PermissionRequest", {"command": "rm ~/Dokumenty/x.pdf"}, cwd=PRJ), "-"),
-      ("codex PERM: apply_patch mlčí (okno)", cx("PermissionRequest", {"patch": "x"}, tool="apply_patch"), "-")]
+      ("codex PERM: apply_patch mlčí (okno)", cx("PermissionRequest", {"patch": "x"}, tool="apply_patch"), "-"),
+      ("codex PRE: spawn_agent se smlouvou bez model mlčí (0.18.0 jen Claude)",
+       cx("PreToolUse", {"message": SM}, tool="spawn_agent", cwd=PRJ), "-")]
 import shutil; shutil.rmtree(_g, ignore_errors=True)
 bad = 0
 for n, (rc, dec), exp in T:
