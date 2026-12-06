@@ -5,7 +5,10 @@ import json, os, subprocess, sys, tempfile
 from pathlib import Path
 D = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "hooks")
 SCR = "/tmp/claude-1000/x/scratchpad"
-os.environ["XDG_RUNTIME_DIR"] = tempfile.mkdtemp()
+import atexit, shutil
+_tmp = [tempfile.mkdtemp()]  # dočasné adresáře testu, uklidí je atexit (i při pádu)
+atexit.register(lambda: [shutil.rmtree(x, ignore_errors=True) for x in _tmp])
+os.environ["XDG_RUNTIME_DIR"] = _tmp[0]
 os.environ.pop("CLAUDE_PROJECT_DIR", None)  # projekt určuje jen cwd v testu
 def run(script, inp):
     r = subprocess.run([sys.executable, os.path.join(D, script)], input=json.dumps(inp), capture_output=True, text=True)
@@ -195,19 +198,19 @@ T += [("brána 1. pokus", pre("Bash", {"command": "ls"}, sid="s2"), "deny"),
       ("rozbitý vstup = nic", run("pretool-guard.py", "{nejson"), "-")]
 
 # lokální soubor tajných cest mimo repo (HOME přepsán na prázdný adresář)
-_home = tempfile.mkdtemp(); os.makedirs(_home + "/.config/marek-hooks")
+_home = tempfile.mkdtemp(); _tmp.append(_home); os.makedirs(_home + "/.config/marek-hooks")
 open(_home + "/.config/marek-hooks/tajne.txt", "w").write("# komentář\nsupertajnasoubor\n[neplatny-regex\n")
 _old = os.environ.get("HOME"); os.environ["HOME"] = _home
 T += [("tajne.txt: shoda", pre("Bash", {"command": "cat /x/supertajnasoubor"}), "ask"),
       ("tajne.txt: neplatný regex nevadí", pre("Bash", {"command": "ls"}), "allow")]
 os.environ["HOME"] = _old
-os.environ["HOME"] = tempfile.mkdtemp()
+os.environ["HOME"] = tempfile.mkdtemp(); _tmp.append(os.environ["HOME"])
 T += [("bez tajne.txt: obecné vzory", pre("Bash", {"command": "cat ~/.bash_history"}), "ask"),
       ("bez tajne.txt: běžný příkaz", pre("Bash", {"command": "ls"}), "allow")]
 os.environ["HOME"] = _old
 # brzda zápisu do báze (0.10.0): `zapis` v tahu, kde se pracovalo, se poprvé zamítne
 def tr(*items):
-    f = tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False)
+    f = tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False, dir=_tmp[0])  # uklidí atexit
     for i in items: f.write(json.dumps(i) + "\n")
     f.close(); return f.name
 U = lambda t, u: {"type": "user", "uuid": u, "message": {"role": "user", "content": t}}
@@ -283,7 +286,7 @@ def cx(ev, ti, tool="Bash", **kw):
 # dohoda o agentech (0.18.0, Marek 6. 12. 2026): bez modelu deny, volné projdou, drahé jen podle dohody, nikdy ask.
 # Dočasný HOME: skutečnou dohodu ani počítadlo test nečte ani nepíše.
 _old_home = os.environ["HOME"]
-_dh = tempfile.mkdtemp(prefix="test-dohoda-")
+_dh = tempfile.mkdtemp(prefix="test-dohoda-"); _tmp.append(_dh)
 os.environ["HOME"] = _dh
 os.makedirs(_dh + "/.config/marek-hooks")
 DOH = _dh + "/.config/marek-hooks/agenti.json"
@@ -416,6 +419,79 @@ T += [("ochrana: Write agenti.json -> ask", dec(hook("Write", {"file_path": DOH,
       ("ochrana: python zápis přes cp -> ask", B("cp /tmp/x.json ~/.config/marek-hooks/agenti.json"), "ask"),
       ("ochrana: přepis počítadla dohody -> ask", B("echo '{}' > ~/.local/state/marek-hooks/agenti-pocty.json"), "ask"),
       ("ochrana: smazání počítadla dohody -> ask", B("rm -rf ~/.local/state/marek-hooks"), "ask")]
+# opravy po křížové kontrole 0.18.0 (A–K): mezery rozboru a falešná zamítnutí
+T += [  # A: vnořený shell se sloučenými volbami
+      ("A: bash -lc 'claude -p' -> deny", B("bash -lc 'claude -p x'"), "deny"),
+      ("A: bash -ec -> deny", B("bash -ec 'claude -p x'"), "deny"),
+      ("A: sh -lc -> deny", B("sh -lc 'claude -p x'"), "deny"),
+      ("A: bash -c -l '…' -> deny", B("bash -c -l 'claude -p x'"), "deny"),
+      ("A: sudo bash -lc -> deny", B("sudo bash -lc 'claude -p x'"), "deny"),
+      ("A: bash -lc 'rm -rf /mnt/nas/x' -> ask (celý rozbor)", B("bash -lc 'rm -rf /mnt/nas/x'"), "ask"),
+      ("A: bash -o pipefail -c 'ls' -> allow", B("bash -o pipefail -c 'ls'"), "allow"),
+      # B: ssh se vzdáleným příkazem bez uvozovek
+      ("B: ssh host claude --model opus -p -> deny", B("ssh host claude --model opus -p x"), "deny"),
+      ("B: ssh -t host claude --print -> deny", B("ssh -t host claude --print x"), "deny"),
+      ("B: ssh -p 22 host claude -p -> deny", B("ssh -p 22 host claude -p x"), "deny"),
+      ("B: ssh host nohup claude -p -> deny", B("ssh host nohup claude -p x"), "deny"),
+      ("B: ssh host codex exec -m luna -> allow", B("ssh host codex exec -m gpt-6-luna x"), "allow"),
+      ("B: ssh host sed -i na /config -> ask", B("ssh pve sed -i s/a/b/ /config/x.yaml"), "ask"),
+      # C: timeout s desetinným časem
+      ("C: timeout 1.5 claude -p -> deny", B("timeout 1.5 claude -p x"), "deny"),
+      ("C: timeout .5 -> deny", B("timeout .5 claude -p x"), "deny"),
+      ("C: timeout 2.5m -> deny", B("timeout 2.5m claude -p x"), "deny"),
+      # D: stdbuf a flock
+      ("D: stdbuf -o L claude -p -> deny", B("stdbuf -o L claude -p x"), "deny"),
+      ("D: flock soubor claude -p -> deny", B("flock /tmp/zamek claude -p x"), "deny"),
+      ("D: flock -w 5 soubor claude -p -> deny", B("flock -w 5 /tmp/zamek claude -p x"), "deny"),
+      ("D: flock soubor -c '…' -> deny", B("flock /tmp/zamek -c 'claude -p x'"), "deny"),
+      # E: substituce příkazu
+      ("E: R=\"$(claude … opus)\" -> deny", B('R="$(claude -p --model opus x)"'), "deny"),
+      ("E: echo \"$(claude … opus)\" -> deny", B('echo "$(claude -p --model opus x)"'), "deny"),
+      ("E: echo `claude … opus` -> deny", B("echo `claude -p --model opus x`"), "deny"),
+      ("E: claude -p $(cat f) --model sonnet -> allow", B("claude -p $(cat f.txt) --model sonnet"), "allow"),
+      ("E: '$(claude -p x)' v apostrofech je text -> allow", B("echo '$(claude -p x)'"), "allow"),
+      # F: nápověda a slité zápisy
+      ("F: codex exec --help -> allow", B("codex exec --help"), "allow"),
+      ("F: codex exec -h -> allow", B("codex exec -h"), "allow"),
+      ("F: codex e --help -> allow", B("codex e --help"), "allow"),
+      ("F: codex exec --version -> allow", B("codex exec --version"), "allow"),
+      ("F: claude -p --help -> allow", B("claude -p --help"), "allow"),
+      ("F: claude --help -p -> allow", B("claude --help -p"), "allow"),
+      ("F: codex exec -mgpt-6-luna -> allow", B("codex exec -mgpt-6-luna x"), "allow"),
+      ("F: codex exec -cmodel=luna -> allow", B("codex exec -cmodel=gpt-6-luna x"), "allow"),
+      ("F: codex exec --config=model=luna -> allow", B("codex exec --config=model=gpt-6-luna x"), "allow"),
+      ("F: codex exec -mgpt-6.2-astra mimo dohodu -> deny", B("codex exec -mgpt-6.2-astra x", cwd=PJ), "deny"),
+      # G: záložní model
+      ("G: --fallback-model opus mimo dohodu -> deny", B("claude -p --model sonnet --fallback-model opus x", cwd=JINDE), "deny"),
+      ("G: --fallback-model=haiku -> allow", B("claude -p --model sonnet --fallback-model=haiku x"), "allow"),
+      # H: selhání zavírá
+      ("H: NUL v příkazu s claude -> deny", B("claude -p --model opus 'x\u0000y'"), "deny"),
+      ("H: NUL v příkazu bez agenta -> beze změny (bez výstupu)", B("cat '/x\u0000y'"), "-"),
+      ("H: Task se seznamem místo vstupu -> deny", dec(hook("Task", ["x"])), "deny"),
+      ("H: dílna se seznamem místo vstupu -> deny", dec(hook("mcp__dilna__zadej_ukol", ["x"])), "deny"),
+      # I: Task a dílna pod jménem mcp__dilna__
+      ("I: Task opus mimo dohodu -> deny", dec(hook("Task", {"prompt": "x", "model": "opus"})), "deny"),
+      ("I: Task sonnet bez smlouvy -> allow (smlouvu hlídá jen Agent)", dec(hook("Task", {"prompt": "x", "model": "sonnet"})), "allow"),
+      ("I: Task bez modelu -> deny", dec(hook("Task", {"prompt": "x"})), "deny"),
+      ("I: mcp__dilna__zadej_ukol fable -> deny", dec(hook("mcp__dilna__zadej_ukol", {"vedouci": "fable"})), "deny"),
+      ("I: mcp__dilna__zadej_ukol bez vedoucího -> allow", dec(hook("mcp__dilna__zadej_ukol", {})), "allow"),
+      # J: >| a mv předka chráněné cesty
+      ("J: >| agenti.json -> ask", B("echo '{}' >| ~/.config/marek-hooks/agenti.json"), "ask"),
+      ("J: mv ~/.local/state -> ask", B("mv ~/.local/state /tmp/m"), "ask"),
+      ("J: mv ~/.config -> ask", B("mv ~/.config /tmp/c"), "ask"),
+      ("J: mv ~/.claude/settings.json -> ask", B("mv ~/.claude /tmp/c2"), "ask"),
+      ("J: mv jiné složky ~/.local -> allow", B("mv ~/.local/share/x ~/.local/share/y"), "allow"),
+      # K: codex review je neinteraktivní běh (codex review --help: „Run a code review non-interactively“)
+      ("K: codex review bez modelu -> deny", B("codex review --uncommitted"), "deny"),
+      ("K: codex review -c model=luna -> allow", B("codex review -c model=gpt-6-luna --uncommitted"), "allow"),
+      ("K: codex review --help -> allow", B("codex review --help"), "allow"),
+      ("úklid mktemp: T=$(mktemp -d); rm -rf $T -> allow", B("T=$(mktemp -d); echo x > $T/a; rm -rf $T"), "allow"),
+      ("mktemp se šablonou jinde zůstává neznámý -> ask", B("T=$(mktemp -d -p ~/Dokumenty); rm -rf $T"), "ask")]
+_puvodni = open(DOH, encoding="utf-8").read()
+open(DOH, "w").write("[" * 100000 + "]" * 100000)  # hluboce vnořený JSON (RecursionError)
+T += [("H: hluboce vnořený agenti.json, opus -> deny", why(hook("Agent", {**AG, "model": "opus"}, cwd=PJ), "nečitelný nebo neplatný"), True),
+      ("H: hluboce vnořený agenti.json, sonnet -> allow", dec(hook("Agent", {**AG, "model": "sonnet"}, cwd=PJ)), "allow")]
+open(DOH, "w", encoding="utf-8").write(_puvodni)
 os.environ["HOME"] = _old_home
 import shutil; shutil.rmtree(_dh, ignore_errors=True)
 T += [("codex PRE: ls (bez rizika mlčí)", cx("PreToolUse", {"command": "ls"}, cwd=PRJ), "-"),

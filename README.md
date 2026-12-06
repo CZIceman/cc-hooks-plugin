@@ -373,11 +373,17 @@ nikdy neotevírá okno. Platí pro každé spuštění agenta, bez vypínače (a
   soubor dohody mění jen Marek.“ Nikdy `ask`.
 - Když je soubor dohody nečitelný nebo neplatný (JSON, typy klíčů, datum), drahé modely se zamítnou s důvodem, volné
   projdou (výchozí seznam).
-- Kde hook model čte: `Agent` parametr `model`; `subagent_type` `fork` běží vždy na modelu session, posuzuje se jako
-  model `fork` (dohoda ho musí mít v `modely`). `Workflow` projde jen s dohodou s `workflow: true` (jedno spuštění).
-  Dílna (`…D_lna__zadej_ukol`) parametr `vedouci`, chybí = `sonnet` (výchozí hodnota nástroje). Bash (i přes `sudo`,
-  `timeout`, `nohup`, `env`, `setsid`, `bash -c`, `ssh`): `claude -p`/`--print` s `--model X`/`--model=X`;
-  `codex exec`/`codex e` s `-m X`/`--model X`/`--model=X`/`-c model=X`. Totéž v Codexu (stejný rozbor Bash).
+- Kde hook model čte: `Agent` (i starší název `Task`) parametr `model`; `subagent_type` `fork` běží vždy na modelu
+  session, posuzuje se jako model `fork` (dohoda ho musí mít v `modely`). `Workflow` projde jen s dohodou s
+  `workflow: true` (jedno spuštění). Dílna (`…D_lna__zadej_ukol` i `mcp__dilna__zadej_ukol`) parametr `vedouci`, chybí =
+  `sonnet` (výchozí hodnota nástroje). Bash (i přes `sudo`, `timeout` včetně `1.5`/`2.5m`, `nohup`, `env`, `setsid`,
+  `stdbuf`, `flock`, `bash -c`/`-lc`/`-c -l`, `ssh host …` s uvozovkami i bez, `$(…)` a `` `…` `` i v uvozovkách):
+  `claude -p`/`--print` s `--model X`/`--model=X`, navíc `--fallback-model X` jako další model; `codex exec`/`codex e`/
+  `codex review` s `-m X`/`-mX`/`--model X`/`--model=X`/`-c model=X`/`-cmodel=X`/`--config=model=X`. S `-h`, `--help`,
+  `-V`, `--version` to spuštění není. Totéž v Codexu (stejný rozbor Bash).
+- Když posouzení selže, zavírá: nečitelný soubor dohody (i hluboce vnořený JSON) = drahé `deny`; chyba rozboru příkazu
+  Bash, ve kterém je slovo `claude` nebo `codex` = `deny` („Příkaz se nepodařilo rozebrat, spusť ho jednodušeji“), jinak
+  jako dřív; nečekaná chyba u `Agent`/`Task`/`Workflow`/dílny = `deny`.
 - Smlouva a pozadí (B3 u 0.12.0) mají přednost; zamítnuté volání nic nepřičte a doplněné `run_in_background: true`
   (`updatedInput`) funguje dál.
 - Počítadlo: `~/.local/state/marek-hooks/agenti-pocty.json` (`{"id dohody": počet}`), zápis pod zámkem (`fcntl.flock`,
@@ -408,10 +414,19 @@ Vzor (JSON nemá komentáře; vysvětlivky jsou pod ním):
   `modely` rodiny; volitelně `nejvys` (nejvyšší počet spuštění), `plati_do` (datum ISO, včetně), `workflow: true`.
 - Přidat dohodu = přidat záznam; zrušit = smazat záznam (nebo `plati_do` do minulosti). Počítadlo se nemaže.
 
-**Co hook nepokrývá:** interaktivní `claude` bez `-p` a `codex` bez `exec`; navázání práce přes `SendMessage` (běžící agent
-zůstává na svém modelu); `spawn_agent` v Codexu (zda vstup nese pole s modelem, není ověřeno; kontrola se nemění); modely uvnitř skriptu
-Workflow (dohoda povolí Workflow jako celek); běhy ve smyčce nebo ve skriptu (`for …; do claude -p …`, `python3 -c`) se
-počítají jednou podle textu příkazu, resp. vůbec; `codex -p <profil>` s modelem v profilu se bere jako model neuvedený.
+**Co hook nepokrývá** (ověřeno křížovou kontrolou 6. 12. 2026, vědomě neřešeno):
+- Spuštění agenta: interaktivní `claude` bez `-p` a `codex` bez `exec`/`review`; spuštění přes `tmux`, `screen`,
+  `systemd-run`, `script -c`, `su -c`, `eval`, `npx`, `watch`; `claude --agents '{…"model"…}'`; navázání práce přes
+  `SendMessage` (běžící agent zůstává na svém modelu); `spawn_agent` v Codexu (zda vstup nese pole s modelem, není
+  ověřeno; kontrola se nemění); modely uvnitř skriptu Workflow (dohoda povolí Workflow jako celek); běhy ve smyčce nebo
+  ve skriptu (`for …; do claude -p …`, `python3 -c`) se počítají jednou podle textu příkazu, resp. vůbec; `codex -p <profil>`
+  s modelem v profilu se bere jako model neuvedený.
+- Dohoda: rodina je podřetězec názvu, takže model `sol-opus` projde jako volný; dohoda se váže na `cwd` session, ne na
+  `cd` nebo `-C` v příkazu; spuštění se přičte i tehdy, když týž příkaz vyvolá okno (např. s mazáním dat) a Marek ho
+  odmítne; volné modely se nepočítají.
+- Ochrana chráněných cest (starší obecná mezera, týká se i `settings.json`): zápis přes `dd of=`, `curl -o`, `wget -O`,
+  `rsync`, `scp`, `tar -C`, `unzip -d`, `awk -i inplace`, `sponge`, `ed`/`ex`/`vim -es`, `git -C … checkout`, nástroj
+  `MultiEdit` a souborové nástroje MCP.
 
 ### Potvrzování zpráv od jiných agentů (od 0.7.0)
 
@@ -511,6 +526,14 @@ pravidly dané relace.
   `~/.config/marek-hooks/agenti.json` (počítadlo `~/.local/state/marek-hooks/agenti-pocty.json`, řádek `systemMessage`),
   jinak `deny`, nikdy okno. Cesty: `Agent` (fork = model `fork`), `Workflow`, dílna, `claude -p` a `codex exec` v Bash.
   Bez vypínače. Obal `setsid` se nově rozbaluje jako `nohup`.
+- Opravy po křížové kontrole (6. 12. 2026, před vydáním): rozbor Bash nově rozbalí `bash -lc`/`-ec`/`-c -l`, `ssh host
+  příkaz` bez uvozovek (volby ssh jen před hostitelem), `timeout 1.5`, `stdbuf -o L`, `flock soubor …`, `$(…)` a `` `…` ``
+  i v uvozovkách (vnitřek jako samostatný příkaz, na místě neznámá hodnota); `claude`/`codex` s nápovědou nebo verzí
+  není spuštění; `-mX`, `-cmodel=X`, `--config=model=X`, `--fallback-model`, `codex review`; `Task` a `mcp__dilna__zadej_ukol`;
+  selhání posouzení zavírá (viz výše). Ochrana: redirekce `>|` a `mv` předka chráněné cesty (`mv ~/.config …`) otevřou okno.
+  **Změna výsledku i bez agentů** (porovnání se 7802ab4 na 95 příkazech): `ssh pve sed -i … /config/x.yaml` dřív `allow`
+  (volby za hostitelem se zahazovaly), teď `ask`; `R=$(mktemp -d); rm -rf $R/x` dřív `allow` (token `);` slepil `rm`
+  s předchozím příkazem), teď `ask` jako každé mazání cesty s neznámou proměnnou.
 - `pravidla.txt`: model a počet agentů určuje dohoda (Kdo deleguje, Workflow, Samostatná práce); bez Marka Codex jen
   v mezích dohody, křížová kontrola Astrou bez dohody se odloží a ohlásí. `codex/AGENTS.md`: `codex exec`/`claude -p`
   s výslovným modelem, drahé jen podle dohody. `chatgpt/vlastni-pokyny.md` beze změny (ChatGPT chat agenty nespouští).
@@ -518,6 +541,7 @@ pravidly dané relace.
   `PreToolUse` s `allow` (pole je podle vestavěné dokumentace Claude Code 2.1.337 „Display a message to the user (all
   hooks)“) a jak se chová `deny` u `Workflow`.
 - Na každém stroji je třeba založit `agenti.json` (Marek), jinak platí jen volné modely.
+- `$(mktemp)` a `$(mktemp -d)` bez šablony a bez `-p` se berou jako cesta v `/tmp`, takže úklid `T=$(mktemp -d); …; rm -rf $T` okno neotevírá.
 
 ### 0.17.4
 

@@ -30,8 +30,8 @@ Markovi, pak zápis; rozhodnutí Marka 14. 11. 2026). Podrobnosti u kódu brzdy.
 Zahazování otázek AskUserQuestion podle textu (0.7.0) je zrušené: kdy se ptát, určují pravidla.
 Od 0.12.0 navíc dohled nad delegací: Agent musí běžet na pozadí a mít smlouvu (HOTOVO:, PŘI CHYBĚ:), dlouhá zpráva
 jiné session (SendMessage nad 300 znaků) také; jinak deny. Vypínač MAREK_DOHLED=off. Viz blok „dohled“ u kódu.
-Od 0.18.0 dohoda o agentech (rozhodnutí Marka 6. 12. 2026, bez vypínače, nikdy okno): každé spuštění agenta (Agent,
-Workflow, zadej_ukol dílny, `claude -p`, `codex exec` v Bash) musí mít model výslovně, jinak deny. Volné modely projdou,
+Od 0.18.0 dohoda o agentech (rozhodnutí Marka 6. 12. 2026, bez vypínače, nikdy okno): každé spuštění agenta (Agent/Task,
+Workflow, zadej_ukol dílny, `claude -p`, `codex exec`/`review` v Bash) musí mít model výslovně, jinak deny. Volné modely projdou,
 drahý model jen podle dohody v ~/.config/marek-hooks/agenti.json (mění ji jen Marek, zápis je v PROTECT), jinak deny.
 Viz blok „dohoda o agentech“ u kódu.
 
@@ -284,8 +284,8 @@ if os.environ.get("MAREK_DOHLED", "on").strip().lower() != "off":
 # 6. 12. 2026 session pustila osm subagentů bez parametru model; zdědili model session (Fable) a za čtvrt hodiny
 # vyčerpali pětihodinový limit a asi čtvrtinu týdenního. Okno by zastavilo práci na pozadí (v noci), proto o drahém
 # modelu rozhoduje dohoda, kterou Marek potvrdil předem (soubor DOHODA, zápis do něj je v PROTECT = okno).
-# Jedna funkce pro všechny cesty: Agent (fork = model „fork“), Workflow, zadej_ukol dílny a `claude -p` /
-# `codex exec` v Bash (viz check). Smlouva a pozadí (blok výše) mají přednost; počítá se až těsně před povolením.
+# Jedna funkce pro všechny cesty: Agent/Task (fork = model „fork“), Workflow, zadej_ukol dílny a `claude -p` /
+# `codex exec`/`review` v Bash (viz check). Selhání posouzení zavírá (deny), ne pouští. Smlouva a pozadí (blok výše) mají přednost; počítá se až těsně před povolením.
 VOLNE = ["haiku", "sonnet", "luna", "sol", "terra"]  # volné rodiny, když soubor nebo klíč „volne“ chybí
 DOHODA = home + "/.config/marek-hooks/agenti.json"
 POCTY = home + "/.local/state/marek-hooks/agenti-pocty.json"  # kolikrát se podle které dohody spouštělo (podle id)
@@ -317,8 +317,8 @@ def _nacti_dohodu():
         return data.get("volne", VOLNE), data.get("dohody", []), None
     except FileNotFoundError:
         return VOLNE, [], None
-    except (OSError, ValueError) as e:
-        return VOLNE, [], f"soubor dohody {DOHODA} je nečitelný nebo neplatný ({e})"
+    except Exception as e:  # i nečekaná chyba (např. RecursionError u hluboce vnořeného JSON) = neplatný soubor
+        return VOLNE, [], f"soubor dohody {DOHODA} je nečitelný nebo neplatný ({type(e).__name__}: {str(e)[:80]})"
 
 
 def dohoda_agentu(spusteni):
@@ -378,16 +378,20 @@ def dohoda_agentu(spusteni):
     return "\n".join(radky)
 
 
-if not CODEX and tool == "Agent":
-    _m = ti.get("model").strip() if isinstance(ti.get("model"), str) else ""
-    if str(ti.get("subagent_type") or "").strip().lower() == "fork":
-        _m = "fork"  # fork běží vždy na modelu session, parametr model se u něj ignoruje
-    SYSMSG = dohoda_agentu([(_m, False)])
-elif not CODEX and tool == "Workflow":
-    SYSMSG = dohoda_agentu([("", True)])
-elif tool.endswith("D_lna__zadej_ukol"):
-    _v = ti.get("vedouci")
-    SYSMSG = dohoda_agentu([(_v.strip() if isinstance(_v, str) and _v.strip() else "sonnet", False)])  # výchozí sonnet
+# Task = starší název nástroje Agent (smlouvu výše hlídá jen Agent, model i Task); dílna i jako mcp__dilna__zadej_ukol.
+try:
+    if not CODEX and tool in ("Agent", "Task"):
+        _m = ti.get("model").strip() if isinstance(ti.get("model"), str) else ""
+        if str(ti.get("subagent_type") or "").strip().lower() == "fork":
+            _m = "fork"  # fork běží vždy na modelu session, parametr model se u něj ignoruje
+        SYSMSG = dohoda_agentu([(_m, False)])
+    elif not CODEX and tool == "Workflow":
+        SYSMSG = dohoda_agentu([("", True)])
+    elif re.search(r"(D_lna|dilna)__zadej_ukol$", tool, re.I):
+        _v = ti.get("vedouci")
+        SYSMSG = dohoda_agentu([(_v.strip() if isinstance(_v, str) and _v.strip() else "sonnet", False)])  # výchozí sonnet
+except Exception as e:  # selhání posouzení zavírá: agent se bez posouzení nespustí
+    out("deny", f"Spuštění agenta se nepodařilo posoudit ({type(e).__name__}); zkontroluj vstup nástroje.")
 
 # ---------- místa ----------
 def under(p, base):
@@ -413,6 +417,12 @@ DATA_REMOTE = [r"^/(mnt|media|home|export|config)(/|$)", r"^/srv/dev-disk-[^/]*(
 
 def protected(p):
     return not KNOWN_HOSTS.search(p) and any(re.search(x, p) for x in PROTECT)
+
+# Konkrétní chráněná místa (pro mv předka: `mv ~/.config /tmp/c` odnese i ~/.config/marek-hooks).
+PROTECT_ROOTS = [home + x for x in ("/.claude/settings.json", "/.claude/hooks", "/.claude/plugins", "/.config/marek-hooks",
+                                    "/.local/state/marek-hooks", "/.ssh", "/.gnupg")] + ["/etc/claude-code"]
+if CODEX:
+    PROTECT_ROOTS += [codex_home, home + "/.codex", "/etc/codex"]
 
 def in_data(p, remote=False):
     if p == "/" or p.startswith("/*"):
@@ -588,9 +598,76 @@ def tokens(c):
     except ValueError:
         return c.replace("\n", " ; ").split()
 
+def _konec_subst(c, i):
+    """Index „)“, která uzavírá $( začínající před i (hloubka závorek, uvozovky uvnitř se přeskočí)."""
+    hloubka, q = 1, ""
+    while i < len(c):
+        ch = c[i]
+        if q:
+            if ch == "\\" and q == '"':
+                i += 1
+            elif ch == q:
+                q = ""
+        elif ch == "\\":
+            i += 1
+        elif ch in "'\"":
+            q = ch
+        elif ch == "(":
+            hloubka += 1
+        elif ch == ")":
+            hloubka -= 1
+            if not hloubka:
+                return i
+        i += 1
+    return len(c)
+
+
+MKTEMP = re.compile(r"^\s*mktemp(\s+(-[dqu]+|--directory|--quiet|--dry-run))*\s*$")
+
+
+def substituce(c):
+    """$(…) a `…` mimo apostrofy (i v uvozovkách): vnitřek vrátí jako samostatné příkazy, v textu nechá zástupné
+    slovo $__SUBST__ (neznámá hodnota, jako dřív u $ před závorkou). $(( … )) je aritmetika, zůstává."""
+    res, subs, i, q = [], [], 0, ""
+    while i < len(c):
+        ch = c[i]
+        if q == "'":
+            q = "" if ch == "'" else q
+        elif ch == "\\":
+            res.append(c[i:i + 2])
+            i += 2
+            continue
+        elif ch == "'" and not q:
+            q = "'"
+        elif ch == '"':
+            q = "" if q else '"'
+        elif c.startswith("$(", i) and not c.startswith("$((", i):
+            j = _konec_subst(c, i + 2)
+            subs.append(c[i + 2:j])
+            # $(mktemp), $(mktemp -d) bez šablony a bez -p: cesta v /tmp (vratné místo), ne neznámá hodnota;
+            # jinak by běžný úklid `T=$(mktemp -d); …; rm -rf $T` otevíral okno
+            res.append("/tmp/__mktemp__" if MKTEMP.match(c[i + 2:j]) else "$__SUBST__")
+            i = j + 1
+            continue
+        elif ch == "`":
+            j = i + 1
+            while j < len(c) and c[j] != "`":
+                j += 2 if c[j] == "\\" else 1
+            subs.append(c[i + 1:j])
+            res.append("$__SUBST__")
+            i = j + 1
+            continue
+        res.append(ch)
+        i += 1
+    return "".join(res), subs
+
+
 def simple_commands(c):
     cur, res = [], []
-    for t in tokens(strip_heredocs(c)):
+    c, subs = substituce(strip_heredocs(c))
+    for sub in subs:
+        res.extend(simple_commands(sub))
+    for t in tokens(c):
         if t in SEP or t in ("then", "do", "else", "elif", "fi", "done", "if", "while", "until"):
             if cur:
                 res.append(cur)
@@ -646,9 +723,9 @@ def need_window(w, ecwd, remote):
 
 WRAP_OPT = {"sudo": {"-u", "-g", "-C", "-D", "-h", "-p", "-r", "-t", "-U"},
             "timeout": {"-s", "-k", "--signal", "--kill-after"},
-            "nice": {"-n"}, "ionice": {"-c", "-n"}, "stdbuf": set(), "nohup": set(), "env": {"-u", "-C"},
+            "nice": {"-n"}, "ionice": {"-c", "-n"}, "stdbuf": {"-i", "-o", "-e"}, "nohup": set(), "env": {"-u", "-C"},
             "command": set(), "exec": set(), "time": set(), "doas": {"-u"}, "chronic": set(), "setsid": set(),
-            "flock": {"-w", "-E"}, "xargs": {"-n", "-I", "-d", "-P", "-L", "-a", "-s", "-E"}}
+            "flock": {"-w", "-E", "--timeout", "--conflict-exit-code"}, "xargs": {"-n", "-I", "-d", "-P", "-L", "-a", "-s", "-E"}}
 
 DESTR_GIT = re.compile(r"^git\b.*\s(reset\s+--hard|clean\s+-\S*f|branch\s+-D|push\s.*(--force|\s-f\b)|"
                        r"checkout\s+--\s|restore\s|stash\s+(drop|clear))")
@@ -668,8 +745,14 @@ CODEX_OPT = {"-c", "--config", "--enable", "--disable", "--remote", "--remote-au
              "--ask-for-approval"}
 
 
+SSH_OPT = {"-B", "-b", "-c", "-D", "-E", "-e", "-F", "-I", "-i", "-J", "-L", "-l", "-m", "-O", "-o", "-P", "-p", "-Q",
+           "-R", "-S", "-W", "-w"}
+HELP = {"-h", "--help", "-V", "-v", "--version"}  # nápověda a verze nejsou spuštění agenta
+
+
 def model_volba(args, jmena, config=False):
-    """Model z voleb (poslední vyhrává): --model X, --model=X, u Codexu i -m X a -c/--config model=X; "" = neuveden."""
+    """Model z voleb (poslední vyhrává): --model X, --model=X, u Codexu i -m X, -mX, -c/--config model=X, -cmodel=X,
+    --config=model=X; "" = neuveden."""
     model = ""
     for i, a in enumerate(args):
         nxt = args[i + 1] if i + 1 < len(args) else ""
@@ -677,13 +760,19 @@ def model_volba(args, jmena, config=False):
             model = nxt
         elif "=" in a and a.split("=", 1)[0] in jmena:
             model = a.split("=", 1)[1]
-        elif config and a in ("-c", "--config") and nxt.startswith("model="):
-            model = nxt[6:]
+        elif config and re.fullmatch(r"-m[^-=].*", a):
+            model = a[2:]
+        if config:
+            val = nxt if a in ("-c", "--config") else a[2:] if re.fullmatch(r"-c[^-].*", a) \
+                else a[9:] if a.startswith("--config=") else ""
+            if val.startswith("model="):
+                model = val[6:]
     return expand(model).strip().strip("'\"")
 
 
 def codex_exec(args):
-    """codex exec / codex e (alias podle codex --help) jako první podpříkaz za globálními volbami."""
+    """Neinteraktivní běh Codexu: exec / e (alias podle codex --help) a review („Run a code review non-interactively“)
+    jako první podpříkaz za globálními volbami; s nápovědou nebo verzí to spuštění není."""
     i = 0
     while i < len(args):
         if args[i] in CODEX_OPT:
@@ -691,7 +780,7 @@ def codex_exec(args):
         elif args[i].startswith("-"):
             i += 1
         else:
-            return args[i] in ("exec", "e")
+            return args[i] in ("exec", "e", "review") and not any(a in HELP for a in args)
     return False
 
 
@@ -727,31 +816,45 @@ def check(words, ecwd, remote):
         w0 = words.pop(0)
         stdin_targets |= w0 == "xargs"
         while words and (words[0].startswith("-") or re.match(r"^[A-Za-z_]\w*=", words[0])
-                         or (w0 == "timeout" and re.match(r"^\d+[smhd]?$", words[0]))):
+                         or (w0 == "timeout" and re.match(r"^(\d+\.?\d*|\.\d+)[smhd]?$", words[0]))):
             o = words.pop(0)
             if o in WRAP_OPT[w0] and words:
                 words.pop(0)
+        if w0 == "flock" and words:  # flock [volby] soubor příkaz… / flock soubor -c 'příkaz'
+            words.pop(0)
+            if words and words[0] in ("-c", "--command"):
+                words = ["sh", "-c"] + words[1:]
     if not words:
         return ecwd
     head = os.path.basename(words[0])
     args = words[1:]
     # spuštění agenta (0.18.0): model posoudí dohoda o agentech po rozboru celého příkazu
-    if head == "claude" and any(a in ("-p", "--print") for a in args):
+    if head == "claude" and any(a in ("-p", "--print") for a in args) and not any(a in HELP for a in args):
         LAUNCHES.append((model_volba(args, ("--model",)), False))
+        if any(a == "--fallback-model" or a.startswith("--fallback-model=") for a in args):
+            LAUNCHES.append((model_volba(args, ("--fallback-model",)), False))  # záložní model posoudí dohoda také
     elif head == "codex" and codex_exec(args):
         LAUNCHES.append((model_volba(args, ("-m", "--model"), config=True), False))
 
     # vnořený shell a vzdálené příkazy
-    if head in ("bash", "sh", "zsh", "dash") and "-c" in args:
-        i = args.index("-c")
-        if i + 1 < len(args):
-            run_all(args[i + 1], ecwd, remote)
-        return ecwd
+    if head in ("bash", "sh", "zsh", "dash"):
+        # volby až po první slovo bez „-“/„+“ (to je s -c příkaz); -c i sloučené (-lc, -ec), -o/-O s hodnotou
+        has_c, i = False, 0
+        while i < len(args) and args[i][:1] in ("-", "+") and args[i] != "--":
+            has_c |= bool(re.fullmatch(r"-[A-Za-z]*c[A-Za-z]*", args[i]))
+            i += 2 if args[i] in ("-o", "+o", "-O", "+O", "--rcfile", "--init-file") else 1
+        i += i < len(args) and args[i] == "--"
+        if has_c:
+            if i < len(args):
+                run_all(args[i], ecwd, remote)
+            return ecwd
     if head == "ssh":
-        pos = [a for j, a in enumerate(args) if not a.startswith("-")
-               and not (j and args[j - 1] in ("-i", "-o", "-p", "-l", "-F", "-J", "-L", "-R", "-D", "-W", "-b"))]
-        if len(pos) > 1:
-            run_all(" ".join(pos[1:]), "/", True)
+        # volby (s hodnotou podle man ssh) jen před hostitelem; za hostitelem je vše vzdálený příkaz (ssh ho spojí mezerou)
+        i = 0
+        while i < len(args) and args[i].startswith("-"):
+            i += 2 if args[i] in SSH_OPT else 1
+        if i + 1 < len(args):
+            run_all(" ".join(args[i + 1:]), "/", True)
     if head == "pct" and args[:1] == ["exec"] and "--" in args:
         rest = args[args.index("--") + 1:]
         if rest:
@@ -766,7 +869,7 @@ def check(words, ecwd, remote):
     clean, i = [], 0
     while i < len(args):
         a = args[i]
-        if re.fullmatch(r"[0-9]*[<>&]+", a) and ">" in a and i + 1 < len(args):
+        if re.fullmatch(r"[0-9]*[<>&]+\|?", a) and ">" in a and i + 1 < len(args):  # i >| (přepis přes noclobber)
             tgt = args[i + 1]
             i += 2
             if a.endswith("&") or re.fullmatch(r"\d+", tgt) or tgt == "-":
@@ -834,7 +937,7 @@ def check(words, ecwd, remote):
         if head == "mv":
             for s in srcs:
                 sp = real(s, ecwd, remote)
-                if sp is not None and protected(sp):
+                if sp is not None and (protected(sp) or (not remote and any(under(r, sp) for r in PROTECT_ROOTS))):
                     problems.append(f"přesun nastavení Claude nebo klíčů ({sp})")
     elif head in ("sed", "perl") and any(re.match(r"^-[a-zA-Z]*i", a) or a.startswith("--in-place") for a in args):
         files = pos[1:] if head == "sed" and not any(a in ("-e", "-f") or a.startswith("--expression") for a in args) else pos
@@ -886,6 +989,8 @@ def run_all(c, ecwd, remote):
 try:
     run_all(cmd, cwd, False)
 except Exception:
+    if re.search(r"\b(claude|codex)\b", cmd):  # mohl by to být běh agenta: zavřít, ne pustit (0.18.0)
+        out("deny", "Příkaz se nepodařilo rozebrat, spusť ho jednodušeji (agenta s výslovným --model / -m).")
     sys.exit(0)  # chyba skriptu: fail-open bez allow
 
 if LAUNCHES and EVENT == "PreToolUse":  # v PermissionRequest (Codex) už posouzeno, nepočítat dvakrát
