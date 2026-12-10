@@ -442,8 +442,17 @@ na pozadí“, hranice „automaticky podle 10 minut“.
   (ověřeno na Claude Code 2.1.337). Budíky, zprávy jiných agentů, oznámení úloh a výsledky nástrojů tuto značku nemají.
   Časy řádků v přepisu nejsou seřazené (po zhuštění se vracejí i o hodiny), proto se hledá jakákoli Markova zpráva
   mladší než hranice v posledních 64 MB přepisu (0,04 s na přepisu 234 MB).
-- **Nastavení:** `MAREK_OBSLUHA_MIN` = hranice v minutách (výchozí 10), `off` = vždy okno jako do 0.18.0. Neplatná
-  hodnota = výchozí hranice a poznámka v důvodu zamítnutí.
+- **Režim „odcházím“:** když Marek ohlásí odchod (jde spát, odchází od počítače), agent spustí v Bash samotný příkaz
+  `marek-bez-obsluhy` (pokyn v `pravidla.txt`). Hook si zapíše čas do `$XDG_RUNTIME_DIR/marek-hooks/bez-obsluhy-<session>`
+  a příkaz nahradí hlášením (`updatedInput`, žádný program se nespouští). Od té chvíle se počítá jen Markova zpráva
+  novější než zápis, takže okna se zamítají hned, bez čekání na hranici. Další Markova zpráva režim zruší. Příkaz
+  s čímkoli navíc (`marek-bez-obsluhy; rm …`) se posuzuje normálně. Důvod: přehrání ukázalo, že 8 z 12 dlouhých čekání
+  začalo do 10 minut po Markově zprávě, po které odešel.
+- **Markův klik v okně se za přítomnost nepočítá** (výsledek nástroje s `permissionDecision.source: "user_temporary"`):
+  přehrání s ním zamítlo místo 4 dlouhých čekání jen 2, protože Marek často odklepne okno a odejde (15. 11. pak čekalo
+  další okno 16,8 h). Totéž platí pro odpověď ve výběrovém okně.
+- **Nastavení:** `MAREK_OBSLUHA_MIN` = hranice v minutách (výchozí 10), `off` = vždy okno jako do 0.18.0 (vypne i režim
+  „odcházím“). Neplatná hodnota = výchozí hranice a poznámka v důvodu zamítnutí.
 - **Když to nejde určit:** přepis chybí nebo nejde číst = okno jako dřív. Přepis bez Markovy zprávy = bez obsluhy.
 - **Přepis beze ztráty se neptá vůbec:** `cp`/`mv` s `-n` (`--no-clobber`, `--update=none`) existující cíl nechá,
   `cp`/`mv`/`install` s `-b` nebo `--backup[=…]` (ne `none`/`off`) ho před přepisem zazálohuje. U `mv` platí poslední
@@ -456,7 +465,7 @@ na pozadí“, hranice „automaticky podle 10 minut“.
 (nejdelší 12,5 h, ostatní 11–41 min). Z 225 oken vyřízených do 10 minut by 31 zamítla hned (Marek u práce byl,
 ale déle než 10 minut nepsal).
 
-**Co to nepokrývá:** okno do 10 minut po Markově zprávě, po které odešel (viz přehrání), a výběrové okno
+**Co to nepokrývá:** okno do 10 minut po Markově zprávě, po které odešel bez ohlášení (viz přehrání), a výběrové okno
 `AskUserQuestion` nebo plán (`ExitPlanMode`), u kterých hook mlčí. **Neověřeno:** který přepis dostane hook
 u subagenta (vlastní bez Markovy zprávy = vždy bez obsluhy) a značka `origin` v jiných verzích Claude Code
 (bez ní je každé okno zamítnuté; pozná se podle textu zamítnutí, vypnout jde `MAREK_OBSLUHA_MIN=off`).
@@ -557,10 +566,11 @@ pravidly dané relace.
   [Od 0.19.0](#od-0190-okno-jen-když-je-marek-u-práce-rozhodnutí-marka-10-12-2026). Důvod: noční nasazení Studia
   stálo 5 h 7 min na okně u `ssh … cp` quadletu, který na cíli ani neexistoval.
 - `pretool-guard.py`: `ask` se bez obsluhy (poslední Markova zpráva starší než `MAREK_OBSLUHA_MIN`, výchozí 10 min)
-  mění na `deny` s důvodem a radou; `cp`/`mv` s `-n` a `cp`/`mv`/`install` se zálohou jsou bez okna.
-- `pravidla.txt` beze změny (pokyn nese text zamítnutí).
-- Ověřeno: `tests/test-hooks.py` 358/358 (51 nových případů), ostatní sady beze změny; hook nad skutečným přepisem
-  session (234 MB) rozhodl za 0,04 s. **Neověřeno živě:** chování v běžící session po aktualizaci pluginu.
+  mění na `deny` s důvodem a radou; režim „odcházím“ (příkaz `marek-bez-obsluhy`) zamítá hned až do další Markovy
+  zprávy; `cp`/`mv` s `-n` a `cp`/`mv`/`install` se zálohou jsou bez okna.
+- `pravidla.txt`: sekce „Kdo deleguje, ten hlídá“ – při ohlášeném odchodu spustit `marek-bez-obsluhy`.
+- Ověřeno: `tests/test-hooks.py` 370/370 (63 nových případů), ostatní sady beze změny; hook z klonu nad skutečným
+  přepisem session (234 MB) rozhodl za 0,04 s a po `marek-bez-obsluhy` zamítl `rm -rf ~/Hudba` hned. **Neověřeno živě:** chování v běžící session po aktualizaci pluginu.
 
 ### 0.18.0
 

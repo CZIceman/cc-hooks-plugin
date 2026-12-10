@@ -145,16 +145,22 @@ for _p in (os.environ.get("CLAUDE_PROJECT_DIR") or "", cwd):
 # Je-li poslední Markova zpráva v přepisu session starší než hranice, hook místo okna (ask) akci zamítne (deny)
 # s důvodem a radou; agent pokračuje vratnou cestou nebo krok odloží do hlášení. Pojistky tím nepadají.
 # Markova zpráva = řádek přepisu type „user“ s origin.kind „human“ (ověřeno na Claude Code 2.1.337; budíky, zprávy
-# jiných agentů, oznámení úloh ani výsledky nástrojů ho nemají). Časy řádků v přepisu nejsou seřazené (po zhuštění
+# jiných agentů, oznámení úloh ani výsledky nástrojů ho nemají). Markův klik v okně (permissionDecision.source
+# „user_temporary“) se nepočítá: přehrání ukázalo, že Marek často odklepne okno a odejde (16,8 h čekání 15. 11.). Časy řádků v přepisu nejsou seřazené (po zhuštění
 # se vracejí i o hodiny), proto se nehledá „první starý řádek“, ale jakákoli Markova zpráva mladší než hranice
 # v posledních OBSLUHA_BAJTY přepisu.
 # Bez přepisu (transcript_path chybí, nejde číst) nelze rozhodnout: okno jako dřív. Přepis bez Markovy zprávy
 # (subagent s vlastním přepisem, `claude -p`) = bez obsluhy.
 # Hranice v minutách: MAREK_OBSLUHA_MIN (výchozí OBSLUHA_VYCHOZI); „off“ = vždy okno.
+# Režim „odcházím“ (rozhodnutí Marka 10. 12. 2026; přehrání ukázalo, že 8 z 12 dlouhých čekání začalo do 10 minut po
+# Markově zprávě, po které odešel): když Marek ohlásí odchod, agent spustí v Bash samotný příkaz `marek-bez-obsluhy`.
+# Hook si zapíše čas do OBSLUHA_STAV (tmpfs) a příkaz nahradí hlášením. Od té chvíle se počítá jen Markova zpráva
+# novější než zápis: okna se zamítají hned, bez čekání na hranici. Další Markova zpráva režim zruší.
+OBSLUHA_PRIKAZ = "marek-bez-obsluhy"
 OBSLUHA_VYCHOZI = 10
 OBSLUHA_BAJTY = 64 << 20
-OBSLUHA_DENY = ("Marek není u práce (jeho poslední zpráva v session je starší než {lim:g} min{pozn}), okno oprávnění by "
-                "čekalo bez obsluhy, proto zamítnuto. {duvod} Udělej to vratně (`cp -n` / `mv -n` místo přepisu, "
+OBSLUHA_DENY = ("Marek není u práce (ohlásil odchod, nebo je jeho poslední zpráva v session starší než {lim:g} min{pozn}), "
+                "okno oprávnění by čekalo bez obsluhy, proto zamítnuto. {duvod} Udělej to vratně (`cp -n` / `mv -n` místo přepisu, "
                 "`--backup=numbered`, jiné jméno souboru, cíl v /tmp nebo v projektu) nebo krok odlož a uveď ho "
                 "v hlášení. Pojistku neobcházej. Po Markově další zprávě se u téže akce zase otevře okno.")
 _HUMAN = re.compile(rb'"kind"\s*:\s*"human"')
@@ -176,6 +182,12 @@ def _obsluha_min():
     return float(OBSLUHA_VYCHOZI), f"; MAREK_OBSLUHA_MIN={v!r} je neplatné, platí {OBSLUHA_VYCHOZI}"
 
 
+def _obsluha_stav():
+    """Soubor s časem ohlášeného odchodu pro tuto session."""
+    return os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "marek-hooks",
+                        "bez-obsluhy-" + (re.sub(r"[^A-Za-z0-9_-]", "", str(d.get("session_id") or "")) or "x"))
+
+
 def bez_obsluhy():
     """(hranice, poznámka), když Marek u práce není; None, když je, když je hlídání vypnuté nebo to nelze určit."""
     try:
@@ -184,6 +196,10 @@ def bez_obsluhy():
             return None
         from datetime import datetime
         mez = time.time() - lim * 60
+        try:
+            mez = max(mez, float(open(_obsluha_stav(), encoding="utf-8").read().strip()))  # ohlášený odchod
+        except (OSError, ValueError):
+            pass
         with open(d.get("transcript_path") or "", "rb") as fh:
             pos = fh.seek(0, 2)
             konec, zbytek = max(0, pos - OBSLUHA_BAJTY), b""
@@ -650,6 +666,18 @@ if tool != "Bash":
     finish()
 
 cmd = ti.get("command") or ""
+
+if tool == "Bash" and not CODEX and cmd.strip() == OBSLUHA_PRIKAZ:  # režim „odcházím“, viz blok „obsluha“
+    try:
+        os.makedirs(os.path.dirname(_obsluha_stav()), exist_ok=True)
+        with open(_obsluha_stav(), "w", encoding="utf-8") as _fh:
+            _fh.write(repr(time.time()))
+        _hl = ("echo 'Režim bez obsluhy zapnut: okna oprávnění se nezobrazí, riziková akce se hned zamítne s radou. "
+               "Zruší ho další Markova zpráva.'")
+    except OSError as _e:
+        _hl = f"echo 'Režim bez obsluhy se nepodařilo zapnout ({type(_e).__name__}).' >&2; exit 1"
+    UPDATED = {**ti, "command": _hl}
+    finish()
 
 # ---------- rozklad příkazu na jednoduché příkazy ----------
 def strip_heredocs(c):

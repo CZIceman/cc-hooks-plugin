@@ -531,6 +531,8 @@ _vedlejsi = _prepis("vedlejsi", _radek(30), _radek(1, isSidechain=True), _asist(
 _zhusteni = _prepis("zhusteni", _radek(3), _radek(200, kind=None, isCompactSummary=True), _radek(120), _asist(118), _asist(0))
 _velky = _prepis("velky", _radek(4), *[json.dumps({"type": "assistant", "timestamp": _iso(3), "message": {"content": "x" * 3_000_000}})] * 3)
 _poskozeny = _prepis("poskozeny", _radek(30), '{"type": "user", "origin": {"kind":"human"}, "timestamp": "nesmysl"}', '{"kind":"human" rozbité', _asist(0))
+def _klik(minut, source, **kw): return json.dumps({"type": "user", "isSidechain": False, "timestamp": _iso(minut), "permissionDecision": {"decision": "accept", "source": source}, "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t1", "content": "ok"}]}, **kw})
+T += [("obsluha: Markův klik v okně se nepočítá -> deny", dec(ob(_prepis("klik", _radek(30), _klik(2, "user_temporary"), _klik(1, "hook"), _asist(1)))), "deny")]
 T += [("obsluha: Marek psal před 2 min -> okno", dec(ob(_cerstvy)), "ask"),
       ("obsluha: Marek psal před 30 min -> deny", dec(ob(_stary)), "deny"),
       ("obsluha: deny nese původní důvod a radu", why(ob(_stary), "není u práce", "starší než 10 min", "mazání", "cp -n", "Pojistku neobcházej"), True),
@@ -552,6 +554,36 @@ T += [("obsluha: Marek psal před 2 min -> okno", dec(ob(_cerstvy)), "ask"),
       ("obsluha: změna nastavení bez obsluhy -> deny", dec(ob(_stary, {"file_path": H + "/.claude/settings.json"}, tool="Edit")), "deny"),
       ("obsluha: noční cp přes ssh bez obsluhy -> deny", dec(ob(_stary, {"command": "ssh chytrolin 'cp nasazeni/studio.container ~/.config/containers/systemd/studio.container'"})), "deny"),
       ("obsluha: totéž s cp -n -> allow", dec(ob(_stary, {"command": "ssh chytrolin 'cp -n nasazeni/studio.container ~/.config/containers/systemd/studio.container'"})), "allow")]
+# režim „odcházím“: příkaz marek-bez-obsluhy zapne zamítání hned, novější Markova zpráva ho zruší
+_xdg = os.environ["XDG_RUNTIME_DIR"]
+def odch(sid, tp, ti=RM, env=None): return hook("Bash", ti, env={**os.environ, **(env or {})}, session_id=sid, transcript_path=tp)
+for _s in ("od1", "od2", "od3", "od/../4"):
+    pre("mcp__claude_ai_Marek_Second_Brain__pravidla", {}, sid=_s)
+_pred = dec(odch("od1", _cerstvy))
+_zap = odch("od1", _cerstvy, {"command": "marek-bez-obsluhy", "description": "x"})
+_po = odch("od1", _cerstvy)
+_jina = dec(odch("od2", _cerstvy))
+_navrat = _prepis("navrat", _radek(2), _asist(1))
+open(os.path.join(_xdg, "marek-hooks", "bez-obsluhy-od3"), "w").write(repr(_time.time() - 600))  # odchod před 10 min
+_po_navratu = dec(odch("od3", _navrat))
+open(os.path.join(_xdg, "marek-hooks", "bez-obsluhy-od5"), "w").write(repr(_time.time() - 600))
+pre("mcp__claude_ai_Marek_Second_Brain__pravidla", {}, sid="od5")
+_pred_odchodem = dec(odch("od5", _prepis("navrat3", _radek(30), _radek(12), _radek(11))))
+_vyp = dec(odch("od1", _cerstvy, env={"MAREK_OBSLUHA_MIN": "off"}))
+_zap4 = odch("od/../4", _cerstvy, {"command": "  marek-bez-obsluhy\n"})
+_navic = odch("od2", _cerstvy, {"command": "marek-bez-obsluhy; rm -rf ~/Hudba"})
+T += [("odchod: před příkazem okno", _pred, "ask"),
+      ("odchod: příkaz projde a nahradí se hlášením", (_zap[0], (_zap[1], _zap[2]["hookSpecificOutput"]["updatedInput"]["command"].startswith("echo 'Režim bez obsluhy zapnut"),
+                                                              _zap[2]["hookSpecificOutput"]["updatedInput"].get("description"))), ("allow", True, "x")),
+      ("odchod: po příkazu hned deny (zpráva před 2 min)", dec(_po), "deny"),
+      ("odchod: důvod zmiňuje ohlášený odchod", why(_po, "ohlásil odchod", "mazání"), True),
+      ("odchod: jiná session má dál okno", _jina, "ask"),
+      ("odchod: Markova zpráva po odchodu režim ruší", _po_navratu, "ask"),
+      ("odchod: MAREK_OBSLUHA_MIN=off -> okno", _vyp, "ask"),
+      ("odchod: zprávy před odchodem neruší", _pred_odchodem, "deny"),
+      ("odchod: stav se zapíše jen do své složky", (_zap4[0], (_zap4[1], os.path.isfile(os.path.join(_xdg, "marek-hooks", "bez-obsluhy-od4")))), ("allow", True)),
+      ("odchod: příkaz s něčím navíc se nenahrazuje", (_navic[0], (_navic[1], "updatedInput" in _navic[2]["hookSpecificOutput"])), ("ask", False)),
+      ("odchod: codex příkaz nezná (mlčí)", cx("PreToolUse", {"command": "marek-bez-obsluhy"}, cwd=PRJ), "-")]
 _cil = os.path.join(_g, "cil.txt"); open(_cil, "w").write("data")  # existující nesledovaný soubor v datech (nejde vrátit)
 C = lambda c: pre("Bash", {"command": c})
 T += [("cp přepíše soubor v datech -> ask", C(f"cp /etc/hostname {_cil}"), "ask"),
