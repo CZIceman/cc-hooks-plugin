@@ -428,6 +428,16 @@ Vzor (JSON nemá komentáře; vysvětlivky jsou pod ním):
   `rsync`, `scp`, `tar -C`, `unzip -d`, `awk -i inplace`, `sponge`, `ed`/`ex`/`vim -es`, `git -C … checkout`, nástroj
   `MultiEdit` a souborové nástroje MCP.
 
+### Od 0.19.2: pojmenované relace Codexu a OpenCode (Marek, 10. 12. 2026)
+
+Pravidla (oddíl „Claude, Codex a ChatGPT“) popisují, jak si Claude sám založí relaci Codexu nebo OpenCode se jménem
+`ses_claude_<session>_<úkol>`, pokračuje v ní příkazem na pozadí (konec kola ho probudí) a jak se k ní Marek připojí
+(`codex resume <jméno>`, `opencode --session <jméno>`). Codex jméno z příkazové řádky nenastaví, dělá se přes
+`codex app-server` metodou `thread/name/set`. Ověřeno 10. 12. 2026 v session studio (Codex CLI 0.171.0, app-server
+0.175.0, OpenCode s Qwen4 na Chytrolinu): založení, jméno, pokračování podle jména, paměť relace; Marek se k relaci
+připojil přes ID a viděl její obsah, připojení podle jména zatím neověřeno. Důvod: Marek nechce, aby Claude
+na delegaci čekal na něj („představ si, že … já u toho nebudu“), a chce relace podle jména, ne podle ID.
+
 ### Od 0.19.1: přesměrování do neznámé cesty bez okna (Marek, 10. 12. 2026)
 
 `> "$(basename $f)"`, `> $X/soubor` a podobně (cíl `>`/`>|` s neznámou hodnotou) už neotvírají Markovi okno. Hook vrátí

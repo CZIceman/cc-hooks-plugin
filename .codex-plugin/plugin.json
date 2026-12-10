@@ -1,6 +1,6 @@
 {
   "name": "marek-cc-hooks",
-  "version": "0.19.1",
+  "version": "0.19.2",
   "description": "Pravidla a hooky marek-cc-hooks pro Codex: pravidla a připomínka báze Second Brain při startu, strážce (riziková akce se zamítne, nerizikový Bash se schválí bez okna), brána a brzda zápisu do báze, kontrola hotovo/commit při Stop, dohled delegací, ACK. Stejné skripty jako plugin pro Claude Code; Codex ho aktualizuje sám z GitHubu. Od 0.18.0 dohoda o agentech: codex exec a claude -p bez výslovného modelu se zamítnou, drahý model jen podle dohody v ~/.config/marek-hooks/agenti.json.",
   "author": {
     "name": "Marek"
