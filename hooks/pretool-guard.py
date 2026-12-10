@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PreToolUse hook (marek-cc-hooks 0.12.0) — plugin je jediný strážce: rizikové ptá, ostatní výslovně povolí.
+"""PreToolUse hook (marek-cc-hooks) — plugin je jediný strážce: rizikové ptá, ostatní výslovně povolí.
 
 Rozhodnutí Marka 18. 11. 2026 (0.11.0): „vyřešit systémově a jednou provždy“. Agenti, kteří běží bez člověka
 (v noci), se zastavovali na zbytečných oknech: za 3 týdny 65 oken, skoro všechna zbytečná (pracovní adresář agenta
@@ -34,6 +34,11 @@ Od 0.18.0 dohoda o agentech (rozhodnutí Marka 6. 12. 2026, bez vypínače, nikd
 Workflow, zadej_ukol dílny, `claude -p`, `codex exec`/`review` v Bash) musí mít model výslovně, jinak deny. Volné modely projdou,
 drahý model jen podle dohody v ~/.config/marek-hooks/agenti.json (mění ji jen Marek, zápis je v PROTECT), jinak deny.
 Viz blok „dohoda o agentech“ u kódu.
+
+Od 0.19.0 obsluha (rozhodnutí Marka 10. 12. 2026): okno jen když je Marek u práce. Je-li jeho poslední zpráva v přepisu
+session starší než 10 minut (MAREK_OBSLUHA_MIN; „off“ = vždy okno), hook místo okna akci zamítne (deny) s důvodem a radou,
+takže práce bez obsluhy nestojí. Přepis `cp`/`mv` s -n a `cp`/`mv`/`install` se zálohou (-b, --backup) okno nedělá vůbec.
+Viz blok „obsluha“ u kódu.
 
 Hodnotí se jen to, co shell skutečně spustí: příkaz se rozloží na jednoduché příkazy, těla heredoců
 se přeskočí, řetězce zůstanou jedním slovem (slovo „rm“ v echo/grep nebo v kódu Pythonu nevadí),
@@ -72,6 +77,10 @@ def out(decision, reason):
             sys.exit(0)  # PreToolUse v Codexu allow nepodporuje
         reason = (CODEX_ASK + reason) if decision == "ask" else reason
         decision = "deny"
+    elif decision == "ask":
+        pryc = bez_obsluhy()
+        if pryc:
+            decision, reason = "deny", OBSLUHA_DENY.format(lim=pryc[0], pozn=pryc[1], duvod=reason)
     o = {"hookEventName": "PreToolUse", "permissionDecision": decision, "permissionDecisionReason": reason}
     if UPDATED is not None and decision != "deny":
         o["updatedInput"] = UPDATED
@@ -129,6 +138,77 @@ for _p in (os.environ.get("CLAUDE_PROJECT_DIR") or "", cwd):
     _rc = os.path.realpath(_p) if _p else ""
     if _rc and _rc not in ("/", home) and _rc not in projs:
         projs.append(_rc)
+
+# ---------- obsluha (0.19.0): okno jen když je Marek u práce ----------
+# Rozhodnutí Marka 10. 12. 2026 („chci, aby to pracovalo automaticky na pozadí“; „automaticky podle 10 minut“):
+# okno, na které nemá kdo odpovědět, zastaví práci na hodiny (10. 12. čekal `cp` přes ssh 5 h 7 min, dřív i 16,8 h).
+# Je-li poslední Markova zpráva v přepisu session starší než hranice, hook místo okna (ask) akci zamítne (deny)
+# s důvodem a radou; agent pokračuje vratnou cestou nebo krok odloží do hlášení. Pojistky tím nepadají.
+# Markova zpráva = řádek přepisu type „user“ s origin.kind „human“ (ověřeno na Claude Code 2.1.337; budíky, zprávy
+# jiných agentů, oznámení úloh ani výsledky nástrojů ho nemají). Časy řádků v přepisu nejsou seřazené (po zhuštění
+# se vracejí i o hodiny), proto se nehledá „první starý řádek“, ale jakákoli Markova zpráva mladší než hranice
+# v posledních OBSLUHA_BAJTY přepisu.
+# Bez přepisu (transcript_path chybí, nejde číst) nelze rozhodnout: okno jako dřív. Přepis bez Markovy zprávy
+# (subagent s vlastním přepisem, `claude -p`) = bez obsluhy.
+# Hranice v minutách: MAREK_OBSLUHA_MIN (výchozí OBSLUHA_VYCHOZI); „off“ = vždy okno.
+OBSLUHA_VYCHOZI = 10
+OBSLUHA_BAJTY = 64 << 20
+OBSLUHA_DENY = ("Marek není u práce (jeho poslední zpráva v session je starší než {lim:g} min{pozn}), okno oprávnění by "
+                "čekalo bez obsluhy, proto zamítnuto. {duvod} Udělej to vratně (`cp -n` / `mv -n` místo přepisu, "
+                "`--backup=numbered`, jiné jméno souboru, cíl v /tmp nebo v projektu) nebo krok odlož a uveď ho "
+                "v hlášení. Pojistku neobcházej. Po Markově další zprávě se u téže akce zase otevře okno.")
+_HUMAN = re.compile(rb'"kind"\s*:\s*"human"')
+
+
+def _obsluha_min():
+    """(hranice v minutách nebo None = vypnuto, poznámka k neplatné hodnotě)."""
+    v = os.environ.get("MAREK_OBSLUHA_MIN", "").strip().lower()
+    if v == "off":
+        return None, ""
+    if not v:
+        return float(OBSLUHA_VYCHOZI), ""
+    try:
+        n = float(v.replace(",", "."))
+        if 0 < n < float("inf"):
+            return n, ""
+    except ValueError:
+        pass
+    return float(OBSLUHA_VYCHOZI), f"; MAREK_OBSLUHA_MIN={v!r} je neplatné, platí {OBSLUHA_VYCHOZI}"
+
+
+def bez_obsluhy():
+    """(hranice, poznámka), když Marek u práce není; None, když je, když je hlídání vypnuté nebo to nelze určit."""
+    try:
+        lim, pozn = _obsluha_min()
+        if lim is None:
+            return None
+        from datetime import datetime
+        mez = time.time() - lim * 60
+        with open(d.get("transcript_path") or "", "rb") as fh:
+            pos = fh.seek(0, 2)
+            konec, zbytek = max(0, pos - OBSLUHA_BAJTY), b""
+            while pos > konec:
+                n = min(pos - konec, 1 << 22)
+                pos -= n
+                fh.seek(pos)
+                radky = (fh.read(n) + zbytek).split(b"\n")
+                zbytek = radky.pop(0) if pos > 0 else b""  # neúplný první řádek dočte další blok
+                for ln in radky:
+                    if not _HUMAN.search(ln):
+                        continue
+                    try:
+                        r = json.loads(ln)
+                        o = r.get("origin")
+                        if (r.get("type") == "user" and not r.get("isSidechain") and isinstance(o, dict)
+                                and o.get("kind") == "human"
+                                and datetime.fromisoformat(r["timestamp"].replace("Z", "+00:00")).timestamp() >= mez):
+                            return None
+                    except Exception:
+                        continue
+        return lim, pozn
+    except Exception:
+        return None
+
 
 # ---------- brána a brzda báze ----------
 BRAIN_FREE = {"ToolSearch", "AskUserQuestion", "ReadNotifications"}
@@ -721,6 +801,33 @@ def need_window(w, ecwd, remote):
         return w
     return w if risky(base, remote, use_git=False) else None
 
+def keeps_target(head, args):
+    """`cp`/`mv` s -n (--no-clobber, --update=none) existující cíl nechá, `cp`/`mv`/`install` s -b (--backup, ne none/off)
+    ho před přepisem zazálohuje: nic se neztratí, okno není třeba (0.19.0). U `mv` platí poslední z -i, -f, -n."""
+    noclobber = backup = False
+    s_hodnotou = "gmoSt" if head == "install" else "St"  # krátké volby s hodnotou: zbytek slova je hodnota
+    for a in args:
+        if a == "--":
+            break
+        if a in ("--no-clobber", "--update=none", "--update=none-fail"):
+            noclobber = head != "install"
+        elif a in ("--force", "--interactive") and head == "mv":
+            noclobber = False
+        elif a == "--backup" or a.startswith("--backup="):
+            backup = a.split("=", 1)[-1] not in ("none", "off")
+        elif re.match(r"^-[A-Za-z]", a):
+            for ch in a[1:]:
+                if ch in s_hodnotou:
+                    break
+                if ch == "n" and head != "install":
+                    noclobber = True
+                elif ch in "if" and head == "mv":
+                    noclobber = False
+                elif ch == "b":
+                    backup = True
+    return noclobber or backup
+
+
 WRAP_OPT = {"sudo": {"-u", "-g", "-C", "-D", "-h", "-p", "-r", "-t", "-U"},
             "timeout": {"-s", "-k", "--signal", "--kill-after"},
             "nice": {"-n"}, "ionice": {"-c", "-n"}, "stdbuf": {"-i", "-o", "-e"}, "nohup": set(), "env": {"-u", "-C"},
@@ -923,6 +1030,7 @@ def check(words, ecwd, remote):
         t_dir = next((args[j + 1] for j, a in enumerate(args) if a in ("-t", "--target-directory") and j + 1 < len(args)), None)
         dst = t_dir or pos[-1]
         srcs = pos if t_dir else pos[:-1]
+        keeps = head != "ln" and keeps_target(head, args)
         dp = real(dst, ecwd, remote)
         if dp is not None:
             targets = [os.path.join(dp, os.path.basename(x.rstrip("/"))) for x in srcs] \
@@ -930,9 +1038,9 @@ def check(words, ecwd, remote):
             for tp in targets:
                 if protected(tp):
                     problems.append(f"zápis do nastavení Claude nebo klíčů ({tp})")
-                elif head != "ln" and risky(tp, remote) and (remote or os.path.isfile(tp)):
+                elif head != "ln" and not keeps and risky(tp, remote) and (remote or os.path.isfile(tp)):
                     problems.append(f"{head} přepíše soubor v datech, který nejde vrátit ({tp})")
-        elif head != "ln" and need_window(dst, ecwd, remote):
+        elif head != "ln" and not keeps and need_window(dst, ecwd, remote):
             problems.append(f"{head} do cesty s neznámou proměnnou ({dst})")
         if head == "mv":
             for s in srcs:

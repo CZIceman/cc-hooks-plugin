@@ -505,6 +505,85 @@ T += [("codex PRE: ls (bez rizika mlčí)", cx("PreToolUse", {"command": "ls"}, 
       ("codex PERM: apply_patch mlčí (okno)", cx("PermissionRequest", {"patch": "x"}, tool="apply_patch"), "-"),
       ("codex PRE: spawn_agent se smlouvou bez model mlčí (0.18.0 jen Claude)",
        cx("PreToolUse", {"message": SM}, tool="spawn_agent", cwd=PRJ), "-")]
+# ---------- 0.19.0: obsluha (okno jen když je Marek u práce) a přepis bez ztráty ----------
+import time as _time
+from datetime import datetime as _dt, timezone as _tz
+_od = tempfile.mkdtemp(); _tmp.append(_od)
+def _iso(minut): return _dt.fromtimestamp(_time.time() - minut * 60, _tz.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+def _radek(minut, kind="human", **kw):  # řádek přepisu: zpráva uživatele (kind None = bez origin, např. budík)
+    r = {"type": "user", "isSidechain": False, "timestamp": _iso(minut), "message": {"role": "user", "content": "zpráva"}, **kw}
+    if kind:
+        r["origin"] = {"kind": kind}
+    return json.dumps(r, ensure_ascii=False)
+def _asist(minut): return json.dumps({"type": "assistant", "timestamp": _iso(minut), "message": {"role": "assistant", "content": [{"type": "text", "text": 'cituji "kind":"human" v textu'}]}})
+def _prepis(jmeno, *radky):
+    c = os.path.join(_od, jmeno + ".jsonl")
+    open(c, "w", encoding="utf-8").write("\n".join(radky) + "\n")
+    return c
+RM = {"command": "rm -rf ~/Hudba"}
+def ob(tp, ti=RM, tool="Bash", env=None): return hook(tool, ti, env={**os.environ, **(env or {})}, session_id="s1", transcript_path=tp)
+_cerstvy = _prepis("cerstvy", _radek(300), _asist(299), _radek(2), _asist(1))
+_stary = _prepis("stary", _radek(300), _radek(30), _asist(1))
+_budik = _prepis("budik", _radek(30), _radek(1, kind=None, isMeta=True, scheduledTaskId="x"), _asist(0))
+_agent = _prepis("agent", _radek(30), _radek(1, kind="peer"), _radek(1, kind="task-notification"), _asist(0))
+_nikdo = _prepis("nikdo", _radek(1, kind=None), _asist(0))
+_vedlejsi = _prepis("vedlejsi", _radek(30), _radek(1, isSidechain=True), _asist(0))
+_zhusteni = _prepis("zhusteni", _radek(3), _radek(200, kind=None, isCompactSummary=True), _radek(120), _asist(118), _asist(0))
+_velky = _prepis("velky", _radek(4), *[json.dumps({"type": "assistant", "timestamp": _iso(3), "message": {"content": "x" * 3_000_000}})] * 3)
+_poskozeny = _prepis("poskozeny", _radek(30), '{"type": "user", "origin": {"kind":"human"}, "timestamp": "nesmysl"}', '{"kind":"human" rozbité', _asist(0))
+T += [("obsluha: Marek psal před 2 min -> okno", dec(ob(_cerstvy)), "ask"),
+      ("obsluha: Marek psal před 30 min -> deny", dec(ob(_stary)), "deny"),
+      ("obsluha: deny nese původní důvod a radu", why(ob(_stary), "není u práce", "starší než 10 min", "mazání", "cp -n", "Pojistku neobcházej"), True),
+      ("obsluha: budík před 1 min není Marek -> deny", dec(ob(_budik)), "deny"),
+      ("obsluha: zpráva agenta a oznámení úlohy nejsou Marek -> deny", dec(ob(_agent)), "deny"),
+      ("obsluha: přepis bez Markovy zprávy -> deny", dec(ob(_nikdo)), "deny"),
+      ("obsluha: zpráva ve vedlejším řetězci se nepočítá -> deny", dec(ob(_vedlejsi)), "deny"),
+      ("obsluha: čerstvá zpráva před staršími řádky (zhuštění) -> okno", dec(ob(_zhusteni)), "ask"),
+      ("obsluha: zpráva před 4 min za 9 MB řádků -> okno", dec(ob(_velky)), "ask"),
+      ("obsluha: poškozené řádky nevadí -> deny", dec(ob(_poskozeny)), "deny"),
+      ("obsluha: přepis neexistuje -> okno jako dřív", dec(ob(_od + "/neni.jsonl")), "ask"),
+      ("obsluha: MAREK_OBSLUHA_MIN=off -> okno", dec(ob(_stary, env={"MAREK_OBSLUHA_MIN": "off"})), "ask"),
+      ("obsluha: hranice 60 min, zpráva před 30 -> okno", dec(ob(_stary, env={"MAREK_OBSLUHA_MIN": "60"})), "ask"),
+      ("obsluha: hranice 1 min, zpráva před 2 -> deny", dec(ob(_cerstvy, env={"MAREK_OBSLUHA_MIN": "1"})), "deny"),
+      ("obsluha: neplatná hranice -> výchozí a poznámka", why(ob(_stary, env={"MAREK_OBSLUHA_MIN": "brzy"}), "je neplatné, platí 10"), True),
+      ("obsluha: neplatná hranice, Marek u práce -> okno", dec(ob(_cerstvy, env={"MAREK_OBSLUHA_MIN": "-5"})), "ask"),
+      ("obsluha: bezpečný příkaz bez obsluhy -> allow", dec(ob(_stary, {"command": "ls -la"})), "allow"),
+      ("obsluha: čtení klíče bez obsluhy -> deny", dec(ob(_stary, {"file_path": H + "/.ssh/id_rsa"}, tool="Read")), "deny"),
+      ("obsluha: změna nastavení bez obsluhy -> deny", dec(ob(_stary, {"file_path": H + "/.claude/settings.json"}, tool="Edit")), "deny"),
+      ("obsluha: noční cp přes ssh bez obsluhy -> deny", dec(ob(_stary, {"command": "ssh chytrolin 'cp nasazeni/studio.container ~/.config/containers/systemd/studio.container'"})), "deny"),
+      ("obsluha: totéž s cp -n -> allow", dec(ob(_stary, {"command": "ssh chytrolin 'cp -n nasazeni/studio.container ~/.config/containers/systemd/studio.container'"})), "allow")]
+_cil = os.path.join(_g, "cil.txt"); open(_cil, "w").write("data")  # existující nesledovaný soubor v datech (nejde vrátit)
+C = lambda c: pre("Bash", {"command": c})
+T += [("cp přepíše soubor v datech -> ask", C(f"cp /etc/hostname {_cil}"), "ask"),
+      ("cp -n -> allow", C(f"cp -n /etc/hostname {_cil}"), "allow"),
+      ("cp -an (shluk) -> allow", C(f"cp -an /etc/hostname {_cil}"), "allow"),
+      ("cp --no-clobber -> allow", C(f"cp --no-clobber /etc/hostname {_cil}"), "allow"),
+      ("cp --update=none -> allow", C(f"cp --update=none /etc/hostname {_cil}"), "allow"),
+      ("cp --backup=numbered -> allow", C(f"cp --backup=numbered /etc/hostname {_cil}"), "allow"),
+      ("cp -b -> allow", C(f"cp -b /etc/hostname {_cil}"), "allow"),
+      ("cp --backup=none -> ask", C(f"cp --backup=none /etc/hostname {_cil}"), "ask"),
+      ("cp --backup=off -> ask", C(f"cp --backup=off /etc/hostname {_cil}"), "ask"),
+      ("cp -S n (přípona, ne -n) -> ask", C(f"cp -Sn /etc/hostname {_cil}"), "ask"),
+      ("cp -- -n (jméno souboru) -> ask", C(f"cp -- -n {_cil}"), "ask"),
+      ("cp -t s -n -> allow", C(f"cp -n -t {_g} /etc/cil.txt"), "allow"),
+      ("cp -t bez -n -> ask", C(f"cp -t {_g} /etc/cil.txt"), "ask"),
+      ("mv přepíše soubor v datech -> ask", C(f"mv {SCR}/x {_cil}"), "ask"),
+      ("mv -n -> allow", C(f"mv -n {SCR}/x {_cil}"), "allow"),
+      ("mv -n -f (platí poslední) -> ask", C(f"mv -n -f {SCR}/x {_cil}"), "ask"),
+      ("mv -nf (platí poslední) -> ask", C(f"mv -nf {SCR}/x {_cil}"), "ask"),
+      ("mv -f -n -> allow", C(f"mv -f -n {SCR}/x {_cil}"), "allow"),
+      ("mv --backup=t -> allow", C(f"mv --backup=t {SCR}/x {_cil}"), "allow"),
+      ("install přepíše soubor v datech -> ask", C(f"install -m 644 /etc/hostname {_cil}"), "ask"),
+      ("install -b -> allow", C(f"install -b -m 644 /etc/hostname {_cil}"), "allow"),
+      ("install -n neexistuje -> ask", C(f"install -n /etc/hostname {_cil}"), "ask"),
+      ("install -m 644b… (hodnota, ne -b) -> ask", C(f"install -m644 /etc/hostname {_cil}"), "ask"),
+      ("cp -n do klíčů se ptá dál", C("cp -n /etc/hostname ~/.ssh/authorized_keys"), "ask"),
+      ("cp -n do nastavení Claude se ptá dál", C("cp -n /etc/hostname ~/.claude/settings.json"), "ask"),
+      ("cp -n s neznámou proměnnou -> allow", C("cp -n /etc/hostname ~/$X/soubor"), "allow"),
+      ("cp s neznámou proměnnou -> ask", C("cp /etc/hostname ~/$X/soubor"), "ask"),
+      ("ssh: cp -n vzdáleně -> allow", C("ssh nas 'cp -n /tmp/a /home/u/b'"), "allow"),
+      ("ssh: cp vzdáleně -> ask", C("ssh nas 'cp /tmp/a /home/u/b'"), "ask"),
+      ("ssh: mv --backup=numbered vzdáleně -> allow", C("ssh nas 'mv --backup=numbered /tmp/a /home/u/b'"), "allow")]
 import shutil; shutil.rmtree(_g, ignore_errors=True)
 bad = 0
 for n, (rc, dec), exp in T:

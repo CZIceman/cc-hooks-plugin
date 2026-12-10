@@ -17,7 +17,7 @@ a `~/.claude/CLAUDE.md` se přes účet nesynchronizuje, proto jdou pravidla hoo
 | `baze-start.sh` | `SessionStart` | připomene bázi: než se začne cokoli řešit, nejdřív `pravidla` a `hledej` (levné, možná jsme to už řešili nebo víme, co nefunguje); výsledek nejdřív předložit Markovi, do báze zapisovat až po jeho reakci, jednou za téma (od 0.10.0) |
 | `pravidla-start.sh` | `SessionStart` | vloží do kontextu obsah `pravidla.txt` (komunikace česky, dokumentace průběžně, nevymýšlej si, hotovo až po ověření, nejdřív výsledek a pak zápis do báze, samostatná práce bez zbytečných dotazů, git, utrácení a volby, citlivé údaje, dílna); běží při startu, obnově i po zhuštění kontextu (bez matcheru); od 0.13.0 po zhuštění (`source` `compact`) přidá připomínku: přečíst stavový soubor, ověřit delegace a budíky, pokračovat bez dotazů |
 | `baze-precompact.sh` | `PreCompact` | od 0.13.0 **instrukce pro shrnutí** (stdout PreCompact čte model, který píše shrnutí): zadání Marka doslova, jeho rozhodnutí, hotovo/zbývá/další krok, běžící delegace a budíky s ID, cesta ke stavovému souboru, slepé uličky, co čeká na zápis do báze. Neblokuje (viz „Od 0.13.0“) |
-| `pretool-guard.py` | `PreToolUse` | **jediný strážce: okno oprávnění (`ask`) jen na nevratnou ztrátu dat, čtení tajemství a změnu nastavení Claude, ostatní výslovně povolí (`allow`)** (od 0.11.0, viz níže), brána báze a brzda zápisu do báze (od 0.10.0); od 0.12.0 zamítne `Agent` v popředí nebo bez smlouvy a dlouhé `SendMessage` bez smlouvy (dohled, viz níže); od 0.18.0 dohoda o agentech: agent bez modelu nebo s drahým modelem mimo dohodu `deny`, nikdy okno (viz níže) |
+| `pretool-guard.py` | `PreToolUse` | **jediný strážce: okno oprávnění (`ask`) jen na nevratnou ztrátu dat, čtení tajemství a změnu nastavení Claude, ostatní výslovně povolí (`allow`)** (od 0.11.0, viz níže), brána báze a brzda zápisu do báze (od 0.10.0); od 0.12.0 zamítne `Agent` v popředí nebo bez smlouvy a dlouhé `SendMessage` bez smlouvy (dohled, viz níže); od 0.18.0 dohoda o agentech: agent bez modelu nebo s drahým modelem mimo dohodu `deny`, nikdy okno (viz níže) Od 0.19.0 okno jen když je Marek u práce (poslední zpráva do 10 min), jinak hned `deny`. |
 | `stop-guard.py` | `Stop` | po odpovědi upozorní na „hotovo“ bez příkazu/testu a na `git commit` bez dotčené dokumentace projektu (od 0.10.0; `MAREK_STOP_MODE=block` by blokoval); od 0.12.0 **vždy zablokuje, když je otevřená delegace (subagent, příkaz na pozadí, zadání jiné session) a žádný naplánovaný budík** (modul `dohled.py`, vypínač `MAREK_DOHLED=off`) |
 | `dohled-start.py` | `SessionStart` | od 0.12.0: při `resume` a `compact` vypíše otevřené delegace z minula (odvozené z přepisu session), ať je šéf před pokračováním ověří |
 | `ack-guard.py` | `UserPromptSubmit` | od 0.7.0: pozná zprávu od jiného agenta a agentovi vloží pokyn odpovědět odesílateli `[ACK] Přijato HH:MM`; nepotvrzuje potvrzení (bez smyčky); formát příchozí zprávy je zatím předpoklad (viz níže) |
@@ -428,6 +428,39 @@ Vzor (JSON nemá komentáře; vysvětlivky jsou pod ním):
   `rsync`, `scp`, `tar -C`, `unzip -d`, `awk -i inplace`, `sponge`, `ed`/`ex`/`vim -es`, `git -C … checkout`, nástroj
   `MultiEdit` a souborové nástroje MCP.
 
+### Od 0.19.0: okno jen když je Marek u práce (rozhodnutí Marka, 10. 12. 2026)
+
+Okno oprávnění nemá časový limit. Když u něj nikdo není, práce stojí: 10. 12. 2026 čekalo noční nasazení 5 h 7 min na
+`cp` quadletu přes ssh, 15. 11. jiné okno 16,8 h, 13. 11. 12,5 h a 4,8 h. Marek: „Já chci, aby to pracovalo automaticky
+na pozadí“, hranice „automaticky podle 10 minut“.
+
+- **Kdy se okno neotevře:** poslední Markova zpráva v přepisu session je starší než 10 minut. Hook pak místo `ask`
+  vrátí `deny` s původním důvodem a radou (udělat to vratně: `cp -n`, `mv -n`, `--backup=numbered`, jiné jméno, cíl
+  v `/tmp` nebo v projektu; nebo krok odložit a uvést v hlášení). Pojistky (data, tajemství, nastavení) platí dál,
+  jen se nečeká. Po Markově další zprávě se u téže akce okno zase otevře.
+- **Jak se pozná Markova zpráva:** řádek přepisu `type: "user"` s `origin.kind: "human"` mimo vedlejší řetězec
+  (ověřeno na Claude Code 2.1.337). Budíky, zprávy jiných agentů, oznámení úloh a výsledky nástrojů tuto značku nemají.
+  Časy řádků v přepisu nejsou seřazené (po zhuštění se vracejí i o hodiny), proto se hledá jakákoli Markova zpráva
+  mladší než hranice v posledních 64 MB přepisu (0,04 s na přepisu 234 MB).
+- **Nastavení:** `MAREK_OBSLUHA_MIN` = hranice v minutách (výchozí 10), `off` = vždy okno jako do 0.18.0. Neplatná
+  hodnota = výchozí hranice a poznámka v důvodu zamítnutí.
+- **Když to nejde určit:** přepis chybí nebo nejde číst = okno jako dřív. Přepis bez Markovy zprávy = bez obsluhy.
+- **Přepis beze ztráty se neptá vůbec:** `cp`/`mv` s `-n` (`--no-clobber`, `--update=none`) existující cíl nechá,
+  `cp`/`mv`/`install` s `-b` nebo `--backup[=…]` (ne `none`/`off`) ho před přepisem zazálohuje. U `mv` platí poslední
+  z `-i`, `-f`, `-n`. Zápis do nastavení Claude a klíčů se ptá dál i s `-n`. Prostá záloha (`-b`, `file~`) přepíše
+  starší zálohu téhož jména; `--backup=numbered` ne.
+- **Codex:** beze změny (okno tam hook nikdy neotvíral, `ask` je `deny`); přepis beze ztráty platí i pro něj.
+
+**Přehrání na 237 oknech z 20 session notebooku (do 10. 12. 2026):** 12 oken čekalo déle než 10 minut; 4 z nich by
+0.19.0 zamítla hned (16,8 h, 5,1 h, 4,8 h a 35 min), 8 by otevřela dál, protože Marek psal méně než 10 minut předtím
+(nejdelší 12,5 h, ostatní 11–41 min). Z 225 oken vyřízených do 10 minut by 31 zamítla hned (Marek u práce byl,
+ale déle než 10 minut nepsal).
+
+**Co to nepokrývá:** okno do 10 minut po Markově zprávě, po které odešel (viz přehrání), a výběrové okno
+`AskUserQuestion` nebo plán (`ExitPlanMode`), u kterých hook mlčí. **Neověřeno:** který přepis dostane hook
+u subagenta (vlastní bez Markovy zprávy = vždy bez obsluhy) a značka `origin` v jiných verzích Claude Code
+(bez ní je každé okno zamítnuté; pozná se podle textu zamítnutí, vypnout jde `MAREK_OBSLUHA_MIN=off`).
+
 ### Potvrzování zpráv od jiných agentů (od 0.7.0)
 
 Přes Remote Control (`SendMessage`/`ListAgents`) nechodí potvrzení o přečtení, odesílatel neví, zda zpráva dorazila.
@@ -517,6 +550,17 @@ samostatný řádek `</codex-peer>`. Hook vloží pokyn k potvrzení `[ACK]` s I
 zprávy. Odeslání přes `codex queue` patří jen do výslovně povolené komunikace.
 Tvrzený odesílatel v obalu sám neověřuje identitu. Zprávy přes ntfy se řídí místními
 pravidly dané relace.
+
+### 0.19.0
+
+- **Okno jen když je Marek u práce** (rozhodnutí Marka 10. 12. 2026), viz
+  [Od 0.19.0](#od-0190-okno-jen-když-je-marek-u-práce-rozhodnutí-marka-10-12-2026). Důvod: noční nasazení Studia
+  stálo 5 h 7 min na okně u `ssh … cp` quadletu, který na cíli ani neexistoval.
+- `pretool-guard.py`: `ask` se bez obsluhy (poslední Markova zpráva starší než `MAREK_OBSLUHA_MIN`, výchozí 10 min)
+  mění na `deny` s důvodem a radou; `cp`/`mv` s `-n` a `cp`/`mv`/`install` se zálohou jsou bez okna.
+- `pravidla.txt` beze změny (pokyn nese text zamítnutí).
+- Ověřeno: `tests/test-hooks.py` 358/358 (51 nových případů), ostatní sady beze změny; hook nad skutečným přepisem
+  session (234 MB) rozhodl za 0,04 s. **Neověřeno živě:** chování v běžící session po aktualizaci pluginu.
 
 ### 0.18.0
 
