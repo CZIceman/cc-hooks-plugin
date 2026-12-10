@@ -564,14 +564,34 @@ _zap = odch("od1", _cerstvy, {"command": "marek-bez-obsluhy", "description": "x"
 _po = odch("od1", _cerstvy)
 _jina = dec(odch("od2", _cerstvy))
 _navrat = _prepis("navrat", _radek(2), _asist(1))
-open(os.path.join(_xdg, "marek-hooks", "bez-obsluhy-od3"), "w").write(repr(_time.time() - 600))  # odchod před 10 min
+os.makedirs(os.path.join(_xdg, f"marek-hooks-{os.getuid()}"), exist_ok=True)
+open(os.path.join(_xdg, f"marek-hooks-{os.getuid()}", "bez-obsluhy-" + __import__("hashlib").sha256(b"od3").hexdigest()[:32]), "w").write(repr(_time.time() - 600))  # odchod před 10 min
 _po_navratu = dec(odch("od3", _navrat))
-open(os.path.join(_xdg, "marek-hooks", "bez-obsluhy-od5"), "w").write(repr(_time.time() - 600))
+open(os.path.join(_xdg, f"marek-hooks-{os.getuid()}", "bez-obsluhy-" + __import__("hashlib").sha256(b"od5").hexdigest()[:32]), "w").write(repr(_time.time() - 600))
 pre("mcp__claude_ai_Marek_Second_Brain__pravidla", {}, sid="od5")
 _pred_odchodem = dec(odch("od5", _prepis("navrat3", _radek(30), _radek(12), _radek(11))))
 _vyp = dec(odch("od1", _cerstvy, env={"MAREK_OBSLUHA_MIN": "off"}))
 _zap4 = odch("od/../4", _cerstvy, {"command": "  marek-bez-obsluhy\n"})
 _navic = odch("od2", _cerstvy, {"command": "marek-bez-obsluhy; rm -rf ~/Hudba"})
+import hashlib as _hl
+_stdir = os.path.join(_xdg, f"marek-hooks-{os.getuid()}")
+def _st(sid): return os.path.join(_stdir, "bez-obsluhy-" + _hl.sha256(sid.encode()).hexdigest()[:32])
+def _stavy(): return os.path.isfile(_st("od/../4")) and not os.path.exists(os.path.join(_xdg, "od4")) and not os.path.exists(_st("od4"))
+pre("mcp__claude_ai_Marek_Second_Brain__pravidla", {}, sid="od6")
+_off_zap = odch("od6", _cerstvy, {"command": "marek-bez-obsluhy"}, env={"MAREK_OBSLUHA_MIN": "off"})
+pre("mcp__claude_ai_Marek_Second_Brain__pravidla", {}, sid="")
+_bez_id = hook("Bash", {"command": "marek-bez-obsluhy"}, env=dict(os.environ), session_id="", transcript_path=_cerstvy)
+_t0 = _time.time() - 120
+open(_st("od7"), "w").write(repr(_t0))
+pre("mcp__claude_ai_Marek_Second_Brain__pravidla", {}, sid="od7")
+_r7 = json.loads(_radek(0)); _r7["timestamp"] = _dt.fromtimestamp(_t0, _tz.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+_stejne = dec(odch("od7", _prepis("stejne", json.dumps(_r7), _asist(0))))
+_obet = os.path.join(_od, "obet.txt"); open(_obet, "w").write("nedotčeno")
+if os.path.lexists(_st("od8")): os.remove(_st("od8"))
+os.symlink(_obet, _st("od8"))
+pre("mcp__claude_ai_Marek_Second_Brain__pravidla", {}, sid="od8")
+_odkaz_zap = odch("od8", _cerstvy, {"command": "marek-bez-obsluhy"})
+_velky66 = dec(ob(_prepis("velky66", _radek(1), *[json.dumps({"type": "assistant", "timestamp": _iso(0), "message": {"content": "x" * 3_000_000}})] * 22)))
 T += [("odchod: před příkazem okno", _pred, "ask"),
       ("odchod: příkaz projde a nahradí se hlášením", (_zap[0], (_zap[1], _zap[2]["hookSpecificOutput"]["updatedInput"]["command"].startswith("echo 'Režim bez obsluhy zapnut"),
                                                               _zap[2]["hookSpecificOutput"]["updatedInput"].get("description"))), ("allow", True, "x")),
@@ -581,7 +601,12 @@ T += [("odchod: před příkazem okno", _pred, "ask"),
       ("odchod: Markova zpráva po odchodu režim ruší", _po_navratu, "ask"),
       ("odchod: MAREK_OBSLUHA_MIN=off -> okno", _vyp, "ask"),
       ("odchod: zprávy před odchodem neruší", _pred_odchodem, "deny"),
-      ("odchod: stav se zapíše jen do své složky", (_zap4[0], (_zap4[1], os.path.isfile(os.path.join(_xdg, "marek-hooks", "bez-obsluhy-od4")))), ("allow", True)),
+      ("odchod: stav jen pod otiskem ID ve své složce", (_zap4[0], (_zap4[1], _stavy())), ("allow", True)),
+      ("odchod: při off nepotvrdí zapnutí", (_off_zap[0], ("nezapnut" in _off_zap[2]["hookSpecificOutput"]["updatedInput"]["command"])), True),
+      ("odchod: bez ID session nezapne", (_bez_id[0], ("nezná ID" in _bez_id[2]["hookSpecificOutput"]["updatedInput"]["command"])), True),
+      ("odchod: zpráva ve stejný čas jako odchod neruší", _stejne, "deny"),
+      ("odchod: odkaz místo stavu se nenásleduje", (_odkaz_zap[0], (_odkaz_zap[1], open(_obet).read())), ("allow", "nedotčeno")),
+      ("obsluha: čerstvá zpráva před 66 MB výstupu -> okno", _velky66, "ask"),
       ("odchod: příkaz s něčím navíc se nenahrazuje", (_navic[0], (_navic[1], "updatedInput" in _navic[2]["hookSpecificOutput"])), ("ask", False)),
       ("odchod: codex příkaz nezná (mlčí)", cx("PreToolUse", {"command": "marek-bez-obsluhy"}, cwd=PRJ), "-")]
 _cil = os.path.join(_g, "cil.txt"); open(_cil, "w").write("data")  # existující nesledovaný soubor v datech (nejde vrátit)
@@ -590,32 +615,40 @@ T += [("cp přepíše soubor v datech -> ask", C(f"cp /etc/hostname {_cil}"), "a
       ("cp -n -> allow", C(f"cp -n /etc/hostname {_cil}"), "allow"),
       ("cp -an (shluk) -> allow", C(f"cp -an /etc/hostname {_cil}"), "allow"),
       ("cp --no-clobber -> allow", C(f"cp --no-clobber /etc/hostname {_cil}"), "allow"),
-      ("cp --update=none -> allow", C(f"cp --update=none /etc/hostname {_cil}"), "allow"),
-      ("cp --backup=numbered -> allow", C(f"cp --backup=numbered /etc/hostname {_cil}"), "allow"),
-      ("cp -b -> allow", C(f"cp -b /etc/hostname {_cil}"), "allow"),
+      ("cp --update=none (dlouhá volba) -> ask", C(f"cp --update=none /etc/hostname {_cil}"), "ask"),
+      ("cp --backup=numbered (zálohy výjimku nedávají) -> ask", C(f"cp --backup=numbered /etc/hostname {_cil}"), "ask"),
+      ("cp -b (VERSION_CONTROL=off zálohu vypne) -> ask", C(f"VERSION_CONTROL=off cp -b /etc/hostname {_cil}"), "ask"),
       ("cp --backup=none -> ask", C(f"cp --backup=none /etc/hostname {_cil}"), "ask"),
       ("cp --backup=off -> ask", C(f"cp --backup=off /etc/hostname {_cil}"), "ask"),
       ("cp -S n (přípona, ne -n) -> ask", C(f"cp -Sn /etc/hostname {_cil}"), "ask"),
       ("cp -- -n (jméno souboru) -> ask", C(f"cp -- -n {_cil}"), "ask"),
-      ("cp -t s -n -> allow", C(f"cp -n -t {_g} /etc/cil.txt"), "allow"),
+      ("cp -t s -n (volba s hodnotou) -> ask", C(f"cp -n -t {_g} /etc/cil.txt"), "ask"),
       ("cp -t bez -n -> ask", C(f"cp -t {_g} /etc/cil.txt"), "ask"),
       ("mv přepíše soubor v datech -> ask", C(f"mv {SCR}/x {_cil}"), "ask"),
       ("mv -n -> allow", C(f"mv -n {SCR}/x {_cil}"), "allow"),
       ("mv -n -f (platí poslední) -> ask", C(f"mv -n -f {SCR}/x {_cil}"), "ask"),
       ("mv -nf (platí poslední) -> ask", C(f"mv -nf {SCR}/x {_cil}"), "ask"),
-      ("mv -f -n -> allow", C(f"mv -f -n {SCR}/x {_cil}"), "allow"),
-      ("mv --backup=t -> allow", C(f"mv --backup=t {SCR}/x {_cil}"), "allow"),
+      ("mv -f -n (cokoli mimo seznam) -> ask", C(f"mv -f -n {SCR}/x {_cil}"), "ask"),
+      ("mv --backup=t -> ask", C(f"mv --backup=t {SCR}/x {_cil}"), "ask"),
       ("install přepíše soubor v datech -> ask", C(f"install -m 644 /etc/hostname {_cil}"), "ask"),
-      ("install -b -> allow", C(f"install -b -m 644 /etc/hostname {_cil}"), "allow"),
+      ("install -b -> ask", C(f"install -b -m 644 /etc/hostname {_cil}"), "ask"),
       ("install -n neexistuje -> ask", C(f"install -n /etc/hostname {_cil}"), "ask"),
       ("install -m 644b… (hodnota, ne -b) -> ask", C(f"install -m644 /etc/hostname {_cil}"), "ask"),
       ("cp -n do klíčů se ptá dál", C("cp -n /etc/hostname ~/.ssh/authorized_keys"), "ask"),
       ("cp -n do nastavení Claude se ptá dál", C("cp -n /etc/hostname ~/.claude/settings.json"), "ask"),
-      ("cp -n s neznámou proměnnou -> allow", C("cp -n /etc/hostname ~/$X/soubor"), "allow"),
+      ("cp -n s neznámou proměnnou -> ask", C("cp -n /etc/hostname ~/$X/soubor"), "ask"),
       ("cp s neznámou proměnnou -> ask", C("cp /etc/hostname ~/$X/soubor"), "ask"),
       ("ssh: cp -n vzdáleně -> allow", C("ssh nas 'cp -n /tmp/a /home/u/b'"), "allow"),
       ("ssh: cp vzdáleně -> ask", C("ssh nas 'cp /tmp/a /home/u/b'"), "ask"),
-      ("ssh: mv --backup=numbered vzdáleně -> allow", C("ssh nas 'mv --backup=numbered /tmp/a /home/u/b'"), "allow")]
+      ("ssh: mv --backup=numbered vzdáleně -> ask", C("ssh nas 'mv --backup=numbered /tmp/a /home/u/b'"), "ask"),
+      ("cp -n -i (pozdější -i ruší -n) -> ask", C(f"cp -n -i /etc/hostname {_cil}"), "ask"),
+      ("cp -ni -> ask", C(f"cp -ni /etc/hostname {_cil}"), "ask"),
+      ("cp -S -n (hodnota volby) -> ask", C(f"cp -S -n /etc/hostname {_cil}"), "ask"),
+      ("cp --update=none --update=all -> ask", C(f"cp --update=none --update=all /etc/hostname {_cil}"), "ask"),
+      ("cp -anv -> allow", C(f"cp -anv /etc/hostname {_cil}"), "allow"),
+      ("mv -nv -> allow", C(f"mv -nv {SCR}/x {_cil}"), "allow"),
+      ("mv -an (-a mv nezná) -> ask", C(f"mv -an {SCR}/x {_cil}"), "ask"),
+      ("cp -n -- x cíl -> ask", C(f"cp -n -- /etc/hostname {_cil}"), "ask")]
 import shutil; shutil.rmtree(_g, ignore_errors=True)
 bad = 0
 for n, (rc, dec), exp in T:

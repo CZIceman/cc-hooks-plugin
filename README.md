@@ -441,11 +441,14 @@ na pozadí“, hranice „automaticky podle 10 minut“.
 - **Jak se pozná Markova zpráva:** řádek přepisu `type: "user"` s `origin.kind: "human"` mimo vedlejší řetězec
   (ověřeno na Claude Code 2.1.337). Budíky, zprávy jiných agentů, oznámení úloh a výsledky nástrojů tuto značku nemají.
   Časy řádků v přepisu nejsou seřazené (po zhuštění se vracejí i o hodiny), proto se hledá jakákoli Markova zpráva
-  mladší než hranice v posledních 64 MB přepisu (0,04 s na přepisu 234 MB).
+  mladší než hranice v celém přepisu, jen když jde o rizikovou akci (přepis 359 MB: 1,0 s, 24 MB paměti). Trvá-li čtení
+  déle než 5 s (limit hooku je 10 s), okno se otevře jako dřív.
 - **Režim „odcházím“:** když Marek ohlásí odchod (jde spát, odchází od počítače), agent spustí v Bash samotný příkaz
-  `marek-bez-obsluhy` (pokyn v `pravidla.txt`). Hook si zapíše čas do `$XDG_RUNTIME_DIR/marek-hooks/bez-obsluhy-<session>`
-  a příkaz nahradí hlášením (`updatedInput`, žádný program se nespouští). Od té chvíle se počítá jen Markova zpráva
-  novější než zápis, takže okna se zamítají hned, bez čekání na hranici. Další Markova zpráva režim zruší. Příkaz
+  `marek-bez-obsluhy` (pokyn v `pravidla.txt`). Hook si zapíše čas do `$XDG_RUNTIME_DIR/marek-hooks-<uid>/bez-obsluhy-<otisk
+  ID session>` (soukromá složka, zápis přes dočasný soubor a `os.replace`, odkaz se nenásleduje) a příkaz nahradí hlášením
+  (`updatedInput`, žádný program se nespouští). Od té chvíle se počítá jen Markova zpráva ostře novější než zápis, takže
+  okna se zamítají hned, bez čekání na hranici. Při `MAREK_OBSLUHA_MIN=off` nebo bez ID session hlášení řekne, že režim
+  zapnutý není. Další Markova zpráva režim zruší. Příkaz
   s čímkoli navíc (`marek-bez-obsluhy; rm …`) se posuzuje normálně. Důvod: přehrání ukázalo, že 8 z 12 dlouhých čekání
   začalo do 10 minut po Markově zprávě, po které odešel.
 - **Markův klik v okně se za přítomnost nepočítá** (výsledek nástroje s `permissionDecision.source: "user_temporary"`):
@@ -454,10 +457,10 @@ na pozadí“, hranice „automaticky podle 10 minut“.
 - **Nastavení:** `MAREK_OBSLUHA_MIN` = hranice v minutách (výchozí 10), `off` = vždy okno jako do 0.18.0 (vypne i režim
   „odcházím“). Neplatná hodnota = výchozí hranice a poznámka v důvodu zamítnutí.
 - **Když to nejde určit:** přepis chybí nebo nejde číst = okno jako dřív. Přepis bez Markovy zprávy = bez obsluhy.
-- **Přepis beze ztráty se neptá vůbec:** `cp`/`mv` s `-n` (`--no-clobber`, `--update=none`) existující cíl nechá,
-  `cp`/`mv`/`install` s `-b` nebo `--backup[=…]` (ne `none`/`off`) ho před přepisem zazálohuje. U `mv` platí poslední
-  z `-i`, `-f`, `-n`. Zápis do nastavení Claude a klíčů se ptá dál i s `-n`. Prostá záloha (`-b`, `file~`) přepíše
-  starší zálohu téhož jména; `--backup=numbered` ne.
+- **Přepis beze ztráty se neptá vůbec:** `cp`/`mv` s `-n` nebo `--no-clobber`, když jsou všechny ostatní volby jen
+  z krátkého seznamu bez hodnoty (`-v`, u `cp` i `-a -r -R -p`) a cíl je určený. Cokoli jiného (`-i`, `-f`, `-u`, `--update`,
+  `-S`, `-t`, `--`, neznámá proměnná v cíli) rozhodne běžná kontrola. Zálohy (`-b`, `--backup`) výjimku nedávají:
+  `VERSION_CONTROL=off` je vypne. Zápis do nastavení Claude a klíčů se ptá dál i s `-n`.
 - **Codex:** beze změny (okno tam hook nikdy neotvíral, `ask` je `deny`); přepis beze ztráty platí i pro něj.
 
 **Přehrání na 237 oknech z 20 session notebooku (do 10. 12. 2026):** 12 oken čekalo déle než 10 minut; 4 z nich by
@@ -567,10 +570,15 @@ pravidly dané relace.
   stálo 5 h 7 min na okně u `ssh … cp` quadletu, který na cíli ani neexistoval.
 - `pretool-guard.py`: `ask` se bez obsluhy (poslední Markova zpráva starší než `MAREK_OBSLUHA_MIN`, výchozí 10 min)
   mění na `deny` s důvodem a radou; režim „odcházím“ (příkaz `marek-bez-obsluhy`) zamítá hned až do další Markovy
-  zprávy; `cp`/`mv` s `-n` a `cp`/`mv`/`install` se zálohou jsou bez okna.
+  zprávy; `cp`/`mv` s `-n` (jen s jednoduchými volbami) jsou bez okna.
 - `pravidla.txt`: sekce „Kdo deleguje, ten hlídá“ – při ohlášeném odchodu spustit `marek-bez-obsluhy`.
-- Ověřeno: `tests/test-hooks.py` 370/370 (63 nových případů), ostatní sady beze změny; hook z klonu nad skutečným
-  přepisem session (234 MB) rozhodl za 0,04 s a po `marek-bez-obsluhy` zamítl `rm -rf ~/Hudba` hned. **Neověřeno živě:** chování v běžící session po aktualizaci pluginu.
+- Křížová kontrola Codexem (gpt-6.2-astra, effort high, 10. 12. 2026) našla 10 chyb, všechny platily a jsou opravené:
+  výjimka pro zálohy (`VERSION_CONTROL=off`), rozbor voleb (`--update`, pozdější `-i`, hodnota volby jako přepínač),
+  výjimka vypínala kontrolu cíle s neznámou proměnnou, zápis stavu následoval odkaz, limit 64 MB přehlédl čerstvou
+  zprávu, jméno stavu z ořezaného ID se mohlo shodovat, `off` falešně hlásil zapnutí, zpráva ve stejný čas jako odchod
+  rušila režim, opakované kopírování dlouhého řádku.
+- Ověřeno: `tests/test-hooks.py` 383/383 (76 nových případů), ostatní sady beze změny; hook z klonu nad skutečným
+  přepisem session po `marek-bez-obsluhy` zamítl `rm -rf ~/Hudba` hned. **Neověřeno živě:** chování v běžící session po aktualizaci pluginu.
 
 ### 0.18.0
 

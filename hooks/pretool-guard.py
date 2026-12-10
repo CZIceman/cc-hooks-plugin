@@ -37,7 +37,7 @@ Viz blok „dohoda o agentech“ u kódu.
 
 Od 0.19.0 obsluha (rozhodnutí Marka 10. 12. 2026): okno jen když je Marek u práce. Je-li jeho poslední zpráva v přepisu
 session starší než 10 minut (MAREK_OBSLUHA_MIN; „off“ = vždy okno), hook místo okna akci zamítne (deny) s důvodem a radou,
-takže práce bez obsluhy nestojí. Přepis `cp`/`mv` s -n a `cp`/`mv`/`install` se zálohou (-b, --backup) okno nedělá vůbec.
+takže práce bez obsluhy nestojí. Přepis `cp`/`mv` s -n (jen s jednoduchými volbami) okno nedělá vůbec.
 Viz blok „obsluha“ u kódu.
 
 Hodnotí se jen to, co shell skutečně spustí: příkaz se rozloží na jednoduché příkazy, těla heredoců
@@ -148,7 +148,7 @@ for _p in (os.environ.get("CLAUDE_PROJECT_DIR") or "", cwd):
 # jiných agentů, oznámení úloh ani výsledky nástrojů ho nemají). Markův klik v okně (permissionDecision.source
 # „user_temporary“) se nepočítá: přehrání ukázalo, že Marek často odklepne okno a odejde (16,8 h čekání 15. 11.). Časy řádků v přepisu nejsou seřazené (po zhuštění
 # se vracejí i o hodiny), proto se nehledá „první starý řádek“, ale jakákoli Markova zpráva mladší než hranice
-# v posledních OBSLUHA_BAJTY přepisu.
+# v celém přepisu.
 # Bez přepisu (transcript_path chybí, nejde číst) nelze rozhodnout: okno jako dřív. Přepis bez Markovy zprávy
 # (subagent s vlastním přepisem, `claude -p`) = bez obsluhy.
 # Hranice v minutách: MAREK_OBSLUHA_MIN (výchozí OBSLUHA_VYCHOZI); „off“ = vždy okno.
@@ -158,7 +158,7 @@ for _p in (os.environ.get("CLAUDE_PROJECT_DIR") or "", cwd):
 # novější než zápis: okna se zamítají hned, bez čekání na hranici. Další Markova zpráva režim zruší.
 OBSLUHA_PRIKAZ = "marek-bez-obsluhy"
 OBSLUHA_VYCHOZI = 10
-OBSLUHA_BAJTY = 64 << 20
+OBSLUHA_CAS = 5  # s; čtení přepisu 359 MB trvá asi 1 s (10. 12. 2026), delší = okno jako dřív
 OBSLUHA_DENY = ("Marek není u práce (ohlásil odchod, nebo je jeho poslední zpráva v session starší než {lim:g} min{pozn}), "
                 "okno oprávnění by čekalo bez obsluhy, proto zamítnuto. {duvod} Udělej to vratně (`cp -n` / `mv -n` místo přepisu, "
                 "`--backup=numbered`, jiné jméno souboru, cíl v /tmp nebo v projektu) nebo krok odlož a uveď ho "
@@ -183,9 +183,13 @@ def _obsluha_min():
 
 
 def _obsluha_stav():
-    """Soubor s časem ohlášeného odchodu pro tuto session."""
-    return os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "marek-hooks",
-                        "bez-obsluhy-" + (re.sub(r"[^A-Za-z0-9_-]", "", str(d.get("session_id") or "")) or "x"))
+    """Soubor s časem ohlášeného odchodu pro tuto session (jméno z otisku celého ID); bez ID None."""
+    sid_ = d.get("session_id")
+    if not isinstance(sid_, str) or not sid_:
+        return None
+    import hashlib
+    return os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", f"marek-hooks-{os.getuid()}",
+                        "bez-obsluhy-" + hashlib.sha256(sid_.encode()).hexdigest()[:32])
 
 
 def bez_obsluhy():
@@ -196,31 +200,28 @@ def bez_obsluhy():
             return None
         from datetime import datetime
         mez = time.time() - lim * 60
+        odchod = float("-inf")
         try:
-            mez = max(mez, float(open(_obsluha_stav(), encoding="utf-8").read().strip()))  # ohlášený odchod
+            odchod = float(open(_obsluha_stav() or "", encoding="utf-8").read().strip())  # ohlášený odchod
         except (OSError, ValueError):
             pass
+        konec = time.monotonic() + OBSLUHA_CAS
         with open(d.get("transcript_path") or "", "rb") as fh:
-            pos = fh.seek(0, 2)
-            konec, zbytek = max(0, pos - OBSLUHA_BAJTY), b""
-            while pos > konec:
-                n = min(pos - konec, 1 << 22)
-                pos -= n
-                fh.seek(pos)
-                radky = (fh.read(n) + zbytek).split(b"\n")
-                zbytek = radky.pop(0) if pos > 0 else b""  # neúplný první řádek dočte další blok
-                for ln in radky:
-                    if not _HUMAN.search(ln):
-                        continue
-                    try:
-                        r = json.loads(ln)
-                        o = r.get("origin")
-                        if (r.get("type") == "user" and not r.get("isSidechain") and isinstance(o, dict)
-                                and o.get("kind") == "human"
-                                and datetime.fromisoformat(r["timestamp"].replace("Z", "+00:00")).timestamp() >= mez):
+            for i, ln in enumerate(fh):  # celý přepis po řádcích: časy nejsou seřazené, řádek se skládá jen jednou
+                if not i % 4096 and time.monotonic() > konec:
+                    return None  # nestihne se (limit hooku 10 s): okno jako dřív
+                if b'"human"' not in ln or not _HUMAN.search(ln):
+                    continue
+                try:
+                    r = json.loads(ln)
+                    o = r.get("origin")
+                    if (r.get("type") == "user" and not r.get("isSidechain") and isinstance(o, dict)
+                            and o.get("kind") == "human"):
+                        cas = datetime.fromisoformat(r["timestamp"].replace("Z", "+00:00")).timestamp()
+                        if cas >= mez and cas > odchod:
                             return None
-                    except Exception:
-                        continue
+                except Exception:
+                    continue
         return lim, pozn
     except Exception:
         return None
@@ -668,14 +669,27 @@ if tool != "Bash":
 cmd = ti.get("command") or ""
 
 if tool == "Bash" and not CODEX and cmd.strip() == OBSLUHA_PRIKAZ:  # režim „odcházím“, viz blok „obsluha“
-    try:
-        os.makedirs(os.path.dirname(_obsluha_stav()), exist_ok=True)
-        with open(_obsluha_stav(), "w", encoding="utf-8") as _fh:
-            _fh.write(repr(time.time()))
-        _hl = ("echo 'Režim bez obsluhy zapnut: okna oprávnění se nezobrazí, riziková akce se hned zamítne s radou. "
-               "Zruší ho další Markova zpráva.'")
-    except OSError as _e:
-        _hl = f"echo 'Režim bez obsluhy se nepodařilo zapnout ({type(_e).__name__}).' >&2; exit 1"
+    _st = _obsluha_stav()
+    if _obsluha_min()[0] is None:
+        _hl = "echo 'Režim bez obsluhy nezapnut: hlídání je vypnuté (MAREK_OBSLUHA_MIN=off), okna oprávnění budou čekat.' >&2; exit 1"
+    elif not _st:
+        _hl = "echo 'Režim bez obsluhy nezapnut: hook nezná ID session, okna oprávnění budou čekat.' >&2; exit 1"
+    else:
+        try:
+            import stat, tempfile
+            _dir = os.path.dirname(_st)
+            os.makedirs(_dir, mode=0o700, exist_ok=True)
+            _s = os.lstat(_dir)
+            if not stat.S_ISDIR(_s.st_mode) or _s.st_uid != os.getuid():
+                raise PermissionError("cizí nebo neplatná složka stavu")
+            _fd, _tmpf = tempfile.mkstemp(dir=_dir)
+            with os.fdopen(_fd, "w", encoding="utf-8") as _fh:
+                _fh.write(repr(time.time()))
+            os.replace(_tmpf, _st)  # nahradí i případný odkaz, nenásleduje ho
+            _hl = ("echo 'Režim bez obsluhy zapnut: okna oprávnění se nezobrazí, riziková akce se hned zamítne s radou. "
+                   "Zruší ho další Markova zpráva.'")
+        except OSError as _e:
+            _hl = f"echo 'Režim bez obsluhy se nepodařilo zapnout ({type(_e).__name__}), okna oprávnění budou čekat.' >&2; exit 1"
     UPDATED = {**ti, "command": _hl}
     finish()
 
@@ -830,30 +844,22 @@ def need_window(w, ecwd, remote):
     return w if risky(base, remote, use_git=False) else None
 
 def keeps_target(head, args):
-    """`cp`/`mv` s -n (--no-clobber, --update=none) existující cíl nechá, `cp`/`mv`/`install` s -b (--backup, ne none/off)
-    ho před přepisem zazálohuje: nic se neztratí, okno není třeba (0.19.0). U `mv` platí poslední z -i, -f, -n."""
-    noclobber = backup = False
-    s_hodnotou = "gmoSt" if head == "install" else "St"  # krátké volby s hodnotou: zbytek slova je hodnota
+    """`cp`/`mv` s -n (--no-clobber) existující cíl nechá: nic se neztratí, okno není třeba (0.19.0).
+    Jen když jsou všechny volby z krátkého seznamu voleb bez hodnoty (-n, -v, u cp i -a -r -R -p); cokoli jiného
+    (-i, -f, -u, --update, -b, -S, -t, --) může -n zrušit nebo změnit, pak rozhodne běžná kontrola. Zálohy (-b)
+    výjimku nedávají: VERSION_CONTROL=off je vypne (křížová kontrola 10. 12. 2026)."""
+    if head not in ("cp", "mv"):
+        return False
+    povolene = "nv" + ("arRp" if head == "cp" else "")
+    n = False
     for a in args:
-        if a == "--":
-            break
-        if a in ("--no-clobber", "--update=none", "--update=none-fail"):
-            noclobber = head != "install"
-        elif a in ("--force", "--interactive") and head == "mv":
-            noclobber = False
-        elif a == "--backup" or a.startswith("--backup="):
-            backup = a.split("=", 1)[-1] not in ("none", "off")
-        elif re.match(r"^-[A-Za-z]", a):
-            for ch in a[1:]:
-                if ch in s_hodnotou:
-                    break
-                if ch == "n" and head != "install":
-                    noclobber = True
-                elif ch in "if" and head == "mv":
-                    noclobber = False
-                elif ch == "b":
-                    backup = True
-    return noclobber or backup
+        if a == "--no-clobber":
+            n = True
+        elif a.startswith("-") and a != "-":
+            if a.startswith("--") or any(ch not in povolene for ch in a[1:]):
+                return False
+            n |= "n" in a
+    return n
 
 
 WRAP_OPT = {"sudo": {"-u", "-g", "-C", "-D", "-h", "-p", "-r", "-t", "-U"},
@@ -1068,7 +1074,7 @@ def check(words, ecwd, remote):
                     problems.append(f"zápis do nastavení Claude nebo klíčů ({tp})")
                 elif head != "ln" and not keeps and risky(tp, remote) and (remote or os.path.isfile(tp)):
                     problems.append(f"{head} přepíše soubor v datech, který nejde vrátit ({tp})")
-        elif head != "ln" and not keeps and need_window(dst, ecwd, remote):
+        elif head != "ln" and need_window(dst, ecwd, remote):
             problems.append(f"{head} do cesty s neznámou proměnnou ({dst})")
         if head == "mv":
             for s in srcs:
