@@ -878,6 +878,9 @@ NONREAD = {"ls", "stat", "ssh", "ssh-add", "ssh-keygen", "chmod", "chown", "test
            "ssh-copy-id"}
 
 problems = []
+# 0.19.1: přepis přesměrováním do neznámé cesty Marka neruší oknem: deny s návodem, agent si příkaz přepíše sám
+# (Marek 10. 12.: „to prostě musí být už vyřešené… omezuješ mi v práci“). Okno jen, když je i jiný problém.
+rewrite = []
 LAUNCHES = []  # spuštění agentů v příkazu (claude -p, codex exec): [(model, False)], posoudí dohoda_agentu
 
 # Volby Codexu s hodnotou před podpříkazem (codex --help, 0.171.0); slouží jen k nalezení podpříkazu exec / e.
@@ -1018,7 +1021,7 @@ def check(words, ecwd, remote):
             p = real(tgt, ecwd, remote)
             if p is None:
                 if ">>" not in a and need_window(tgt, ecwd, remote):
-                    problems.append(f"přepis souboru s neznámou cestou ({tgt})")
+                    rewrite.append(f"přepis souboru s neznámou cestou ({tgt})")
                 continue
             if protected(p):
                 problems.append(f"zápis do nastavení Claude nebo klíčů ({p})")
@@ -1138,6 +1141,10 @@ except Exception:
 if LAUNCHES and EVENT == "PreToolUse":  # v PermissionRequest (Codex) už posouzeno, nepočítat dvakrát
     SYSMSG = dohoda_agentu(LAUNCHES)
 if problems:
-    seen = list(dict.fromkeys(problems))
+    seen = list(dict.fromkeys(problems + rewrite))
     out("ask", "Riziková akce: " + "; ".join(seen[:3]) + ".")
+if rewrite:
+    out("deny", "Pojistka: " + "; ".join(list(dict.fromkeys(rewrite))[:3]) + ". Marka tím neotravuj: cíl přesměrování "
+        "(>, >|) napiš doslovnou cestou, bez $(…), `…` a proměnných. Potřebuješ-li vypočtenou cestu, nejdřív ji vypiš "
+        "a v dalším příkazu ji zapiš doslova. Pojistku neobcházej.")
 finish()

@@ -60,6 +60,11 @@ T = [  # (popis, výsledek, očekávané)
  ("rm ve scratchpadu", pre("Bash", {"command": f"rm -f {SCR}/a.txt"}), "allow"),
  ("rm přes proměnnou ve scratchpadu", pre("Bash", {"command": f"S={SCR}; D=$S/pkg; rm -rf $D; mkdir -p $D"}), "allow"),
  ("rm neznámá proměnná", pre("Bash", {"command": "rm -rf $NEZNAMA/x"}), "ask"),
+ # 0.19.1: přesměrování do neznámé cesty = deny s návodem (Marek 10. 12.: okna ho ruší), s jiným problémem dál okno
+ ("> \"$(basename $f)\" -> deny", pre("Bash", {"command": "for f in a/x.py; do gh api x > \"$(basename $f)\"; done"}, cwd=PRJ), "deny"),
+ ("> $X/soubor -> deny", pre("Bash", {"command": "echo a > $NEZNAMA/soubor"}), "deny"),
+ ("> neznámá + rm neznámá -> ask", pre("Bash", {"command": "echo a > $NEZNAMA/s; rm -rf $NEZNAMA/x"}), "ask"),
+ (">> neznámá připojení -> allow", pre("Bash", {"command": "echo a >> $NEZNAMA/s"}), "allow"),
  ("rm v /tmp", pre("Bash", {"command": "rm -rf /tmp/x"}), "allow"),
  ("rm v projektu", pre("Bash", {"command": f"rm -f {PRJ}/a.txt"}, cwd=PRJ), "allow"),
  ("rm relativně v projektu", pre("Bash", {"command": "rm -f a.txt"}, cwd=PRJ), "allow"),

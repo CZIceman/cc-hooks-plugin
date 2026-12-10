@@ -428,6 +428,14 @@ Vzor (JSON nemá komentáře; vysvětlivky jsou pod ním):
   `rsync`, `scp`, `tar -C`, `unzip -d`, `awk -i inplace`, `sponge`, `ed`/`ex`/`vim -es`, `git -C … checkout`, nástroj
   `MultiEdit` a souborové nástroje MCP.
 
+### Od 0.19.1: přesměrování do neznámé cesty bez okna (Marek, 10. 12. 2026)
+
+`> "$(basename $f)"`, `> $X/soubor` a podobně (cíl `>`/`>|` s neznámou hodnotou) už neotvírají Markovi okno. Hook vrátí
+`deny` s návodem: cíl napsat doslovnou cestou, vypočtenou cestu nejdřív vypsat a pak zapsat doslova. Agent si příkaz
+přepíše sám. Když je v příkazu i jiný rizikový nález, okno zůstává (Marek rozhodne o celku). Připojení `>>` se nehlídá
+jako dosud. Důvod: v session studio Marek dvakrát za sebou potvrzoval stahování souborů do scratchpadu („to už mi to fakt
+sere… omezuješ mi v práci… řešíme už měsíc“). Testy: `tests/test-hooks.py`, případy „0.19.1“.
+
 ### Od 0.19.0: okno jen když je Marek u práce (rozhodnutí Marka, 10. 12. 2026)
 
 Okno oprávnění nemá časový limit. Když u něj nikdo není, práce stojí: 10. 12. 2026 čekalo noční nasazení 5 h 7 min na
