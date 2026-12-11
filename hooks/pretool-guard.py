@@ -356,7 +356,7 @@ if os.environ.get("MAREK_DOHLED", "on").strip().lower() != "off":
             prompt = "\n".join(item["text"] for item in ti["items"] if isinstance(item, dict)
                                and item.get("type") == "text" and isinstance(item.get("text"), str))
         if "HOTOVO:" not in prompt or "PŘI CHYBĚ:" not in prompt:
-            out("deny", "Subagent musí dostat smlouvu HOTOVO, ODHAD, SIGNÁL, PŘI CHYBĚ.")
+            out("deny", "Subagent musí dostat zadání se štítky HOTOVO: (podle čeho pozná hotovo) a PŘI CHYBĚ: (co smí udělat sám).")
     elif not CODEX and tool == "Agent":
         _bg = ti.get("run_in_background")
         if _bg is None:

@@ -429,6 +429,38 @@ Vzor (JSON nemá komentáře; vysvětlivky jsou pod ním):
   `rsync`, `scp`, `tar -C`, `unzip -d`, `awk -i inplace`, `sponge`, `ed`/`ex`/`vim -es`, `git -C … checkout`, nástroj
   `MultiEdit` a souborové nástroje MCP.
 
+### Od 0.21.0: vlastní skilly v repu, pravidla i pro OpenCode (rozhodnutí Marka, 11. 12. 2026)
+
+**Proč:** Marek chce, aby se Claude Code, Codex a OpenCode chovaly stejně („všechny pluginy a všechny skilly
+zarovnané“). Do 0.20.3 byla jediná verze vlastních skillů kopie v účtu claude.ai (bez gitu), Codex měl jen ručně
+nakopírovaný `humanizer-cs` a OpenCode neměl žádná pravidla.
+
+**Skilly:** jediný zdroj je repo pluginu.
+- `skilly/<jméno>/`: handoff, humanizer-cs, optimize-task, uklid-docs, vytah. Codex je načte s pluginem
+  (`.codex-plugin/plugin.json`, pole `"skills": "./skilly/"`, stejně jako plugin `visualize` od OpenAI) na každém
+  stroji, kde má plugin. Claude plugin složku `skilly/` nenačítá (načítá jen `skills/`), takže v Claude Code
+  nevzniknou dvojice se skilly z účtu.
+- `skilly-claude/<jméno>/`: kosik-nakup. Potřebuje konektor Košík, který mají jen aplikace Claude, proto do Codexu nejde.
+- Skilly, které spouští jen uživatel (`disable-model-invocation: true` pro Claude), mají pro Codex
+  `agents/openai.yaml` s `policy.allow_implicit_invocation: false` (formát podle systémového skillu
+  `skill-creator` Codexu, `references/openai_yaml.md`).
+- Do claude.ai (Claude Code přes účet, chat, Cowork) se nahrávají ručně, účet nemá rozhraní pro nahrání z příkazové
+  řádky: `bash skilly/zabal.sh` zabalí zipy `<jméno>-<datum>.zip` do `~/Archiv/skilly-k-nahrani/` (bez `agents/`,
+  existující zip nepřepíše), Marek je nahraje v Customize → Skills.
+- OpenCode bere skilly z `~/.claude/skills` (tedy z účtu), nic dalšího nepotřebuje.
+- Úprava skillu: změnit v repu, commit, push, zabalit a dát Markovi nahrát. Kopie v `~/.claude/skills/synced/` se neupravují
+  (přepíše je synchronizace účtu).
+
+**Pravidla pro OpenCode:** `codex/AGENTS.md` je napsaný obecně pro agenty mimo Claude (Codex i OpenCode). OpenCode
+ho stahuje při startu z GitHubu, v `~/.config/opencode/opencode.jsonc`:
+
+```jsonc
+"instructions": ["https://raw.githubusercontent.com/CZIceman/cc-hooks-plugin/main/codex/AGENTS.md"]
+```
+
+(dokumentace OpenCode: http(s) adresa v `instructions`, limit stažení 5 s). Aktualizuje se tedy sám jako Codex.
+Strážce (hooky) OpenCode zatím nemá; rozhodnutí odložil Marek 11. 12. 2026.
+
 ### Od 0.20.1: jeden seznam toho, co čeká na Markovo „ano“ (rozhodnutí Marka, 11. 12. 2026)
 
 `pravidla.txt` říkalo „nasazení … na ně se neptej“, paměť na notebooku „každé nasazení až po ano, i obecně“; model si
