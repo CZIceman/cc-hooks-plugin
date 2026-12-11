@@ -429,6 +429,15 @@ Vzor (JSON nemá komentáře; vysvětlivky jsou pod ním):
   `rsync`, `scp`, `tar -C`, `unzip -d`, `awk -i inplace`, `sponge`, `ed`/`ex`/`vim -es`, `git -C … checkout`, nástroj
   `MultiEdit` a souborové nástroje MCP.
 
+### Od 0.21.1: dočasné soubory jen ve scratchpadu nebo v /tmp (Marek 11. 12. 2026)
+
+Subagent si na Chytrolinu založil pracovní složku `~/stt-pilot-scratch` a při úklidu musel Marek potvrzovat okno
+nevratného mazání („ve Scratchpadu mě to přece nezajímá“, „A to samé v tempu“, „ať to platí pro celý účet, pro všechny
+agenty“). Strážce mazání v `/tmp` a ve scratchpadu už povoluje (i přes `ssh stroj rm -rf /tmp/…`), chybělo pravidlo,
+kam dočasné soubory patří. `pravidla.txt` i `codex/AGENTS.md` (Codex, OpenCode), sekce Samostatná práce a schválení:
+dočasné soubory jen ve scratchpadu nebo v `/tmp/<úloha>`, i na jiném stroji, úklid jednoduchým `rm -rf /tmp/<úloha>`.
+Profil claude.ai (chat, Cowork) pravidlo nedostal: nepracuje na Markových strojích ani přes ssh.
+
 ### Od 0.21.0: vlastní skilly v repu, pravidla i pro OpenCode (rozhodnutí Marka, 11. 12. 2026)
 
 **Proč:** Marek chce, aby se Claude Code, Codex a OpenCode chovaly stejně („všechny pluginy a všechny skilly
