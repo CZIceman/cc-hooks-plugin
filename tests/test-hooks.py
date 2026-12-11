@@ -137,6 +137,10 @@ with tempfile.TemporaryDirectory() as fixture:
 
 # 0.11.0: okno jen na nevratnou ztrátu dat; ostatní hook výslovně povolí (rozhodnutí Marka 18. 11. 2026)
 import atexit, shutil
+import glob, time
+for _st in glob.glob(os.path.join(os.path.dirname(D), ".guardtest-*")):  # zbytky násilně ukončených běhů (starší než 1 h)
+    if time.time() - os.path.getmtime(_st) > 3600: shutil.rmtree(_st, ignore_errors=True)
+# musí být pod domovem: v /tmp strážce mazání povoluje a test by neověřil okno na data v domově
 _g = tempfile.mkdtemp(dir=os.path.dirname(D), prefix=".guardtest-")  # git repo pod domovem mimo projekt
 atexit.register(shutil.rmtree, _g, ignore_errors=True)  # uklidí i při pádu testu
 def _git(*a): subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-C", _g, *a],
