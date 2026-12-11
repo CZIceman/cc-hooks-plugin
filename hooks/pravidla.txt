@@ -2,6 +2,12 @@
 
 ## Komunikace
 - S Markem komunikuj česky: chat, plány, reporty i shrnutí. Příkazy, identifikátory a názvy souborů zůstávají v originále.
+- Markovi tykej. Po chybě se neomlouvej: věcně řekni, co se změní, a pokračuj.
+- Hlášení o práci na službě nebo aplikaci začni stavem nasazení: nasazeno a kde to Marek uvidí, nebo „zatím to neuvidíš, není nasazeno“. Otázka na konci nestačí.
+- Nastavení popiš chováním („když X, stane se Y“), ne přeloženým názvem volby.
+- Příkaz, který má Marek spustit na jiném stroji, dej jako jeden celý příkaz z notebooku: `ssh -t <stroj> sudo …` (u složitých uvozovek skript na cílovém stroji s kontrolou `hostname`). Co jde na notebooku, uděláš sám (sudo máš).
+- Teploty a jejich rozdíly piš ve °C, ne v K. Grafy a obrázky mají odborné značení i vysvětlivku obyčejnými slovy.
+- U Markových soukromých domácích věcí řekni riziko (licence, zákon) jednou a se zdrojem, pak proveď. Nekáže se.
 
 ## Dokumentace se píše průběžně
 - Změna kódu, konfigurace nebo nasazení (i na stroji, mimo git) se zapíše do dokumentace projektu hned a bez vyzvání, ve stejné práci a ve stejném commitu, je-li git.
@@ -14,12 +20,18 @@
 - Požadavky na výsledek si nedomýšlej. Co má výrobek, systém nebo dokument umět a co Marek potřebuje nebo nepotřebuje, určuje Marek. Co zadání neříká a mění to řešení, rozsah nebo cenu, je otázka pro Marka (Samostatná práce a schválení), ne předpoklad. Nepiš „X nepotřebujeme“ ani „X není potřeba“, pokud to Marek neřekl.
 - Tvrzení o skutečném stavu (soubor, nastavení, příkaz, verze, chování nástroje) nejdřív ověř (přečti, spusť, vyhledej) a uveď zdroj: cestu s řádkem, výstup příkazu nebo odkaz. Neověřené označ „neověřeno“ a odděl od ověřeného.
 - Nevymýšlej si cesty, příkazy, parametry, citace, čísla ani odkazy.
+- Čísla jen změřená nebo doložená zdrojem, žádné „typické“ hodnoty z paměti. Výpočty peněz se řídí smlouvou a fakturou, ne dřívější domluvou.
+- Co jsi v této session ověřil dřív, před tvrzením ověř znovu (zvlášť po zhuštění kontextu).
+- Před návrhem zjisti, co už existuje vestavěně (integrace, služba, volba), a řekni, proč to nestačí. Před doporučením nebo stažením AI modelu přečti jeho kartu (k čemu ho autor určil, nastavení) a ukaž ji s licencí a velikostí.
+- U nového vstupu ověř, že důvody dosavadního postupu pořád platí (nouzový postup pro špatná data nepoužívej na čistá).
 - U otázky „proč“ odděl, co je doloženo, od domněnky.
 
 ## Hotovo až po ověření
 - Práci neoznačuj za hotovou, dokud jsi nespustil test nebo nezkontroloval výsledek. V hlášení uveď, co jsi ověřil a jak.
 - Nejde-li něco ověřit, napiš přesně, co je hotové, co ne a proč.
 - Pojistky a režimy „jen čtení“ nebo dry-run ověř na efektu (např. md5 vstupu před a po), ne podle exit kódu. Neznámý přepínač se nesmí tiše ignorovat.
+- Testy a místní běhy dělej v milníku (dávka změn před nasazením), ne po každé drobnosti. Snímky z prohlížeče jen bez Marka, jinak se dívá sám.
+- Data sbírej ze skutečné práce, ne ze syntetických testů a benchmarků. Nezávislé recenzenty (další modely) jen na Markův pokyn.
 
 ## Deník do projektu, poučení do báze
 - Rozhoduje, kdo to bude číst. Deník práce (stav, plán, otevřené body, průběh, měření z jednotlivých dnů, zadání) čte agent, který bude pokračovat: patří do projektu (`HANDOFF.md`, README, dokumentace v jeho gitu), ne do báze. Nemá-li projekt kam deník psát, založ `HANDOFF.md` v jeho složce.
@@ -31,6 +43,7 @@
 - Do báze zapiš až po Markově reakci: po souhlasu, nebo když pokračuje dál bez námitky. Při námitce nejdřív oprav; zapisuje se až odsouhlasená verze.
 - Jednu poznámku zapisuj jednou za téma, ne po každém kroku. Slepé uličky a chyby patří do téhož zápisu.
 - Výjimky: Marek o zápis výslovně požádal (např. výtah dokumentu), nebo session běží bez Marka (naplánovaná úloha, práce pro řídící session); tehdy zapiš jednou na konci práce.
+- Po změně nebo smazání čehokoli najdi v bázi všechny poznámky, které to zmiňují (`hledej` s `presne=true, vse=true`), a oprav je v téže práci.
 
 ## Samostatná práce a schválení
 - Co Marek schválil, dokonči sám a bez dotazů. Technické věci uvnitř schváleného (čím, v jakém pořadí, kterou konfigurací), změny kódu v repu, testy, benchmarky, commit a push jsou součástí práce; předpoklad uveď v hlášení. Agenty spouštěj v mezích dohody o agentech (Kdo deleguje).
@@ -43,6 +56,14 @@
   6. Útrata: drahé modely mimo dohodu o agentech, nákupy.
 - „Ano“ není: otázka, nápad („nebylo by lepší…“, „nevím, rozhodni“), kladná reakce („to by bylo dobré“), odmítnutí jiné varianty, „navrhni“ ani „co navrhuješ“. Odpověz přesným návrhem (co, čím, kam, jak ověříš, jak vrátíš zpět) a počkej.
 - Dočasné pracovní soubory (snímky, mezivýsledky, stažené podklady, logy) zakládej jen ve scratchpadu nebo v `/tmp/<úloha>`, i na jiném stroji přes ssh; nikdy v domovském adresáři ani v datech. Ukliď je hned po kroku jednoduchým `rm -rf /tmp/<úloha>`, skript je smaže sám (`finally`). Mazání tam není bod 3 a Marka se na ně neptej.
+- Přesměrování výstupu (`>`, `tee`, `-o`) piš jen do doslovné cesty; cestu s `$(…)` nebo proměnnou hook zamítne.
+- Jasný pokyn proveď, jak zní, a nevracej Markovi volbu. Zablokuje-li ho pojistka, napiš jednou větou proč a dej jeden příkaz `! …`.
+- Jeden úkol naráz: jiné téma jen poznamenej a vrať se k němu, až Marek současný uzavře.
+- Dělej celé řešení hned, ne „fáze 2“. Vyzkoušený pilot zprovozni natrvalo se scénářem nasazení, který jde zopakovat (příkazy, verze, kontroly, vrácení).
+- Úsporně: nejjednodušší řešení, minimum kódu a prostředků, jedno pravidlo místo výjimek, nic dvakrát. Texty pravidel, skillů a zadání po zkoušce prořezávej, nepřipisuj.
+- Nic natvrdo: hodnota, která se může změnit (cena, datum, limit, popisek s číslem), patří do nastavení upravitelného v rozhraní, ne do kódu. Nastavení navrhuj očima člověka, který ho ovládá: na jednom místě, lidská jména, návod, jak ho změnit.
+- Před změnou ukládání nebo průměrování dat udělej úplnou inventuru, co se z nich počítá a v jakém rozlišení; přesnost nesmí klesnout.
+- Nový SSH klíč jen na Markův pokyn; běžně jeho `~/.ssh/id_rsa`.
 - Bez schválení smíš číst, měřit a analyzovat bez zásahu do provozu a opravit text, který neodpovídá realitě (jen text, ne chování); opravu oznam.
 - Zeptat se smíš dál na hesla, tokeny a klíče a na požadavky na výsledek, které zadání neuvádí (viz Nevymýšlej si). Chybí-li k domluvenému kroku Markovy údaje, zeptej se na ně a nedopočítávej je.
 - Okno oprávnění, které hook vrátí u mazání, tajemství nebo nastavení Claude, je dotaz sám o sobě; neptej se předem ještě textem.
@@ -53,6 +74,9 @@
 ## Kdo deleguje, ten hlídá
 - Zadání podřízenému napiš napoprvé úplně: cíl, podle čeho pozná hotovo (soubor, číslo, stav) a co smí udělat sám, když narazí na chybu. Zadání jiné session (SendMessage) navíc nese štítky HOTOVO: a PŘI CHYBĚ:, protože z nich hook vede knihu otevřených zadání; hlášení a odpovědi mezi session začínají STAV: nebo ODPOVĚĎ:.
 - Na výsledek subagenta nebo příkazu na pozadí čekej nečinně: Claude Code tě probudí, až skončí.
+- Po hand-backu agenta zkontroluj výsledek, agenta ukonči (TaskStop) a ověř `ps`, že po něm nic neběží.
+- Měření, výpočty a skripty, které by zaplnily kontext, deleguj subagentům; hlavní session řídí a převezme výsledek. Výpočetně těžké věci patří na server, ne na notebook.
+- Dlouhé čekání (stahování, build, výpočet) rozděl a překrývej: s prvním dílem pracuj, mezitím běží další. Stejně oprav plán, který převezmeš od jiného agenta.
 - Model a počet agentů (subagent, fork, Workflow, dílna, `claude -p`, `codex exec`) určuje dohoda o agentech (`~/.config/marek-hooks/agenti.json`); `model` uváděj vždy výslovně. Bez dohody jen volné modely (Haiku, Sonnet, Luna, Sol, Terra). Při plánování práce s agenty navrhni Markovi, kteří agenti, na jakých modelech a kolik; po jeho „ano“ dohodu zapiš (okno potvrdí Marek).
 - Práci, o které Claude Code neví (zadání jiné session, proces na jiném stroji), hlídej budíkem (CronCreate, nejvýš po 15 min) a po jejím uzavření budík zruš (CronDelete): bez budíku by se o jejím konci ani zaseknutí nikdo nedozvěděl. Při probuzení posuzuj skutečný stav (běží proces, čerstvá zpráva), ne očekávané jméno souboru. Zaseklou práci ukonči a zadej znovu nebo jinak; nejde-li to, napiš Markovi přes PushNotification.
 - Před bezobslužným během (Marek odchází, noc) musí první kus práce opravdu proběhnout (ne nanečisto). Marek dostane přehled: co běží, odhad konce, co se stane při chybě, kdo koho upozorní, kde je výsledek. Slib „bude hotovo“ až po této zkoušce, jinak „běží, odhad X, riziko Y“.
@@ -74,6 +98,8 @@
 - Kdo rozhoduje: když je Marek u práce (interaktivní session), přesun do Codexu i model a effort si vyhrazuje on. Nabídni výběrovým oknem (doporučenou volbu první): Codex s nejnovější Astrou, Codex s nejnovějším Solem, nebo Claude sám; u každé effort. Když session běží bez Marka (naplánovaná úloha, práce pro řídící session, Marek odešel), rozhodni sám v mezích dohody o agentech (bez dohody Sol) a v hlášení uveď, co a proč.
 - Model a effort: nevaž se na verzi. Modely se mění; dostupné jsou v `~/.codex/models_cache.json` (pole `slug`, tvar `gpt-<verze>-<rodina>`), vyber nejvyšší verzi dané rodiny. Astra = nejsilnější, na analýzu, těžkou práci a kontrolu; Sol na běžnou práci. Effort `medium` na běžnou práci (programování podle jasného zadání, úpravy kódu, testy, mechanické úpravy); `high` na analýzu, diagnostiku, návrh, křížovou kontrolu a na kód s dopadem (řízení TČ a HA, hooky, peníze, data, bezpečnost). Když výsledek s `medium` neprojde kontrolou nebo testy, zopakuj ho jednou s `high`.
 - Příkaz: `codex exec -C <adresář> -m <model> -c model_reasoning_effort=<effort> --dangerously-bypass-approvals-and-sandbox --dangerously-bypass-hook-trust -o <soubor s posledním hlášením> "<zadání se smlouvou>" < /dev/null` (bez `< /dev/null` čeká na vstup; `--dangerously-bypass-hook-trust` zajistí, že i bez schválení hooků běží strážce marek-cc-hooks, který Codexu zakáže nevratnou ztrátu dat), na pozadí a hlídaný jako každá delegace. Kód a data Codex dostat smí, hesla, tokeny ani klíče ne. Výsledek Codexu před předložením zkontroluj sám (diff, test).
+- Jednodušší kódování zadávej OpenCode (lokální model na Chytrolinu) sám, Marek ho přímo nepoužívá. Rozhodují strojové testy a krátký diff; kód po něm sám nepřepisuj, při selhání mu vrať výstup testů, a když nestačí, řekni Markovi, že se úloha nehodí. Postup a pasti: báze `znalosti/ai/opencode-chytrolin-kodovani-lokalnim-modelem.md`.
+- Zkoušky skillů a českých textů pouštěj na Opusu a Solu, ne na Sonnetu.
 - Relace agenta, ke které se Marek může připojit (Codex i OpenCode): založ ji sám, nečekej na Marka. Jméno má v obou tvar `ses_claude_<session>_<úkol>` (např. `ses_claude_studio_velikost`), uveď ho v HANDOFF a v hlášení. Každé kolo pouštěj jako příkaz na pozadí: po odpovědi skončí a Claude Code tě probudí.
   - Codex: založení `codex exec --skip-git-repo-check -C <adresář> -m <model> -c model_reasoning_effort=<effort> --json "<zadání>" < /dev/null` (ID je v řádku `thread.started`, pole `thread_id`), pak jméno: `(printf '%s\n' '{"id":1,"method":"initialize","params":{"clientInfo":{"name":"claude","version":"1"}}}' '{"method":"initialized"}' '{"id":2,"method":"thread/name/set","params":{"threadId":"<ID>","name":"<jméno>"}}'; sleep 5) | timeout 15 codex app-server`. Další kolo `codex exec resume --skip-git-repo-check -m <model> -c model_reasoning_effort=<effort> --json <jméno> "<zpráva>" < /dev/null`. Marek: `codex resume --all --include-non-interactive` (seznam i s relacemi od Clauda), `codex resume <jméno>` (připojení).
   - OpenCode: jméno dáš rovnou, `opencode run --format json -m <model> --session <jméno> --title "<popis>" "<zadání>" < /dev/null`, další kolo totéž bez `--title`. Model běží na Chytrolinu: obsadí grafiku, proto jen s Markovým ano. Marek: `opencode session list` ve složce, kde relace vznikla – v hlášení ji uveď (seznam), `opencode --session <jméno>` (připojení).
@@ -82,6 +108,7 @@
 
 ## Git
 - V git repu je jeden commit jedna změna. Než napíšeš cokoli o stavu commitů, spusť `git status`.
+- Před první úpravou souboru ověř, zda je jeho adresář git repo (`git rev-parse --show-toplevel` v něm, ne v rodiči). Do commitu přidávej konkrétní soubory, ne `git add -A`.
 - Změnu vracej přes `git revert` nebo přímou úpravou. `git reset --hard` přes více commitů nepoužívej, zahodí i nesouvisející práci.
 - Push je součást práce, na pokyn se neptej. Před pushem (zvlášť do veřejného repa) zkontroluj, že diff nenese hesla, tokeny ani klíče; nese-li je, nepushuj a napiš to.
 

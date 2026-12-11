@@ -450,6 +450,18 @@ hlavní session v `~/claude` i ve složce v `/tmp` odcitovala konec souboru; sub
 spustil; po `/compact` se načte znovu z disku (nová verze). Codex (`codex exec`, hooky neschválené, tedy Failed)
 odcitoval z `~/.codex/AGENTS.md` odrážku o dočasných souborech i kontrolní větu na konci.
 
+### Od 0.22.1: Markova pravidla z paměti Claude v pravidlech pluginu (Marek 11. 12. 2026)
+
+Paměť Claude Code (`~/.claude/projects/<projekt>/memory/`) se načítá jen jako jednořádkový index, plné znění si model
+musí přečíst sám a subagenti, Codex ani OpenCode ji nevidí. Obecná pravidla, která tam Marek za půl roku nadiktoval,
+jsou proto stručně (jedna odrážka na pravidlo) v `pravidla.txt` a ta, která se týkají i Codexu a OpenCode, v
+`codex/AGENTS.md`: tykání a bez omlouvání, stav nasazení první větou, chování místo názvu volby, příkaz pro jiný stroj
+přes `ssh -t`, °C, nekázat; čísla jen změřená, znovu ověřit, vestavěné řešení a karta modelu, nový vstup; testy
+v milníku a skutečná práce; oprava báze po změně; doslovné přesměrování, jasný pokyn, jeden úkol, celé řešení
+a pilot natrvalo, úsporně, nic natvrdo a pohled uživatele, inventura dat, SSH klíč; ukončit agenta, delegovat měření,
+překrývat čekání, OpenCode a zkoušky skillů na Opusu a Solu; git repo a konkrétní soubory v commitu.
+V paměti zůstávají jen odkazy na stav projektů.
+
 ### Od 0.21.1: dočasné soubory jen ve scratchpadu nebo v /tmp (Marek 11. 12. 2026)
 
 Subagent si na Chytrolinu založil pracovní složku `~/stt-pilot-scratch` a při úklidu musel Marek potvrzovat okno
