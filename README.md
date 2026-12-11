@@ -437,7 +437,9 @@ musel pokaždé domýšlet, které platí (nález 14 auditu v `~/claude/unhobbli
 šest druhů akcí (nasazení a zásah do běžícího systému nebo zařízení, změna techniky proti plánu, odstranění nebo přesun
 existujícího, výroba a generování, zápis výsledku měření, útrata); výslovně, co „ano“ není (otázka, nápad, „rozhodni“,
 „navrhni“). Obsah pravidel Marek zná z paměti (listopad až prosinec 2026), mění se jen to, že je na jednom místě a pro
-všechny stroje. `codex/AGENTS.md` má zatím staré znění.
+všechny stroje. Od 0.20.2 stejná sekce i v `codex/AGENTS.md` (jen odkaz na dohodu o agentech míří do sekce Codexu
+„Dlouhá práce a hlídání“). Smlouva subagenta a brána báze zůstávají u Codexu podle 0.20.0 beze změny: doporučení
+Anthropicu platí pro modely Claude, ne GPT.
 
 ### Od 0.20.0: méně předepsaného postupu podle Anthropicu (rozhodnutí Marka, 11. 12. 2026)
 
