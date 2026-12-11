@@ -460,7 +460,8 @@ přes `ssh -t`, °C, nekázat; čísla jen změřená, znovu ověřit, vestavěn
 v milníku a skutečná práce; oprava báze po změně; doslovné přesměrování, jasný pokyn, jeden úkol, celé řešení
 a pilot natrvalo, úsporně, nic natvrdo a pohled uživatele, inventura dat, SSH klíč; ukončit agenta, delegovat měření,
 překrývat čekání, OpenCode a zkoušky skillů na Opusu a Solu; git repo a konkrétní soubory v commitu.
-V paměti zůstávají jen odkazy na stav projektů.
+V paměti zůstávají jen odkazy na stav projektů. Od 0.22.2 pravidlo (sekce Deník do projektu): nové Markovo pravidlo
+nepatří do paměti, ale do `pravidla.txt` (obecné) nebo do `CLAUDE.md` projektu.
 
 ### Od 0.21.1: dočasné soubory jen ve scratchpadu nebo v /tmp (Marek 11. 12. 2026)
 

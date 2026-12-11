@@ -37,6 +37,7 @@
 - Rozhoduje, kdo to bude číst. Deník práce (stav, plán, otevřené body, průběh, měření z jednotlivých dnů, zadání) čte agent, který bude pokračovat: patří do projektu (`HANDOFF.md`, README, dokumentace v jeho gitu), ne do báze. Nemá-li projekt kam deník psát, založ `HANDOFF.md` v jeho složce.
 - Do báze Second Brain patří jen to, co potřebuje někdo jiný a co platí i po skončení práce: poučení (co nefungovalo a proč, slepé uličky), rozhodnutí s důvody, postupy a popis systému (co kde běží, jak se tam dostat). Projekt má v bázi rozcestník: co to je, kde má dokumentaci (stroj, cesta) a trvalá poučení.
 - Výjimka jen na Markův výslovný pokyn: krátký seznam otevřených bodů v bázi, bez průběhu, aby byl vidět i z telefonu.
+- Nové Markovo pravidlo (pokyn, výtka „vždycky“, „nikdy“, „příště“) nezapisuj do paměti Claude: obecné hned do `hooks/pravidla.txt` pluginu marek-cc-hooks (repo `~/cc-hooks-plugin`, nová verze, platí i pro Codex a OpenCode přes `codex/AGENTS.md`), pravidlo jednoho projektu do `CLAUDE.md` v jeho složce. Paměť se načítá jen jako jednořádkový index a subagenti, Codex ani OpenCode ji nevidí. Do paměti patří jen odkaz, kde žije stav projektu, a Markovy návyky.
 
 ## Nejdřív výsledek, pak zápis do báze
 - Výsledek (zjištění, návrh, měření, provedenou změnu) nejdřív předlož Markovi. V tahu, kde na něm pracuješ, do báze Second Brain nezapisuj; na konec hlášení napiš jedním řádkem, co a kam zapíšeš.
