@@ -450,6 +450,13 @@ hlavní session v `~/claude` i ve složce v `/tmp` odcitovala konec souboru; sub
 spustil; po `/compact` se načte znovu z disku (nová verze). Codex (`codex exec`, hooky neschválené, tedy Failed)
 odcitoval z `~/.codex/AGENTS.md` odrážku o dočasných souborech i kontrolní větu na konci.
 
+### Od 0.22.5: nalezený nesoulad textu se opravuje hned (Marek 11. 12. 2026)
+
+Agent našel zastaralý profil a manifest produkce na Chytrolinu a jen je nabídl k opravě; Marek: „Tak to byl kdo, Duch svatý, kdo to opraví místo tebe?“
+Proto `pravidla.txt`: text, který neodpovídá realitě, se opraví hned a oznámí, nenabízí se. A nasazení na stroji s vlastním
+záznamem stavu (manifest, sestava, kontrola odchylky) se zapíše i tam, ne jen do projektu, z něhož změna přišla. Totéž v `codex/AGENTS.md`.
+Profil claude.ai (vložená kopie `pravidla.txt`) tuto změnu nemá, dokud ho Marek znovu nevloží.
+
 ### Od 0.22.4: číslovaná záloha je vratný přepis (fedoraNTB 11. 12. 2026)
 
 Strážce se ptal i na `cp --backup=numbered unit ~/.config/containers/systemd/…` při Markem schváleném nasazení na
