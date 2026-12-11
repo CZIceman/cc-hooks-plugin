@@ -185,7 +185,7 @@ T += [
  ("pycache kdekoli lokálně", pre("Bash", {"command": f"rm -rf {H}/Dokumenty/proj/__pycache__"}), "allow"),
  ("ExitPlanMode mlčí", pre("ExitPlanMode", {"plan": "x"}), "-"),
  ("EnterPlanMode mlčí", pre("EnterPlanMode", {}), "-"),
- ("Agent (od 0.12.0 na pozadí se smlouvou): allow", pre("Agent", {"model": "sonnet", "prompt": "HOTOVO: x PŘI CHYBĚ: y", "run_in_background": True}), "allow"),
+ ("Agent na pozadí: allow", pre("Agent", {"model": "sonnet", "prompt": "HOTOVO: x PŘI CHYBĚ: y", "run_in_background": True}), "allow"),
 ]
 # vypínač: MAREK_HOOK_ALLOW=off = chování jako do 0.10.0 (bez výstupu)
 os.environ["MAREK_HOOK_ALLOW"] = "off"
@@ -193,10 +193,8 @@ T += [("MAREK_HOOK_ALLOW=off: ls", pre("Bash", {"command": "ls"}), "-"),
       ("MAREK_HOOK_ALLOW=off: rm v datech dál ask", pre("Bash", {"command": "rm -rf ~/Hudba"}), "ask")]
 del os.environ["MAREK_HOOK_ALLOW"]
 
-# brána báze: nová session bez `pravidla`
-T += [("brána 1. pokus", pre("Bash", {"command": "ls"}, sid="s2"), "deny"),
-      ("brána 2. pokus", pre("Bash", {"command": "ls"}, sid="s2"), "deny"),
-      ("brána 3. pokus (uvolní)", pre("Bash", {"command": "ls"}, sid="s2"), "allow"),
+# brána báze: od 0.20.0 u Claude žádné zamítnutí před `pravidla` (u Codexu zůstává, tests/test-codex-parita.py)
+T += [("brána: Claude bez `pravidla` nic nezamítne", pre("Bash", {"command": "ls"}, sid="s2"), "allow"),
       ("brána: ToolSearch volný", pre("ToolSearch", {"query": "x"}, sid="s3"), "allow"),
       ("brána: konektor volný", pre("mcp__claude_ai_Marek_Second_Brain__hledej", {}, sid="s3"), "allow"),
       ("brána: subagent se nehlídá", pre("Bash", {"command": "ls"}, sid="s4", agent_id="a1"), "allow"),
@@ -253,18 +251,15 @@ T += [("Agent bez parametru se smlouvou: allow", pre("Agent", {**S, "prompt": SM
        upd("Agent", {**S, "prompt": SM, "description": "d", "subagent_type": "Explore"}),
        {**S, "prompt": SM, "description": "d", "subagent_type": "Explore", "run_in_background": True}),
       ("  s parametrem true hook vstup nemění", upd("Agent", {**S, "prompt": SM, "run_in_background": True}), None),
-      ("  zamítnutí vstup nemění", upd("Agent", {**S, "prompt": "x"}), None),
+      ("  zamítnutí vstup nemění", upd("Agent", {**S, "prompt": SM, "run_in_background": False}), None),
       ("  jiný nástroj vstup nemění", upd("Bash", {"command": "ls"}), None),
-      ("Agent bez parametru a bez smlouvy", pre("Agent", {**S, "prompt": "x"}), "deny"),
+      ("Agent bez smlouvy (od 0.20.0 se nevyžaduje)", pre("Agent", {**S, "prompt": "x"}), "allow"),
       ("Agent v popředí (řetězec false) se smlouvou", pre("Agent", {**S, "prompt": SM, "run_in_background": "false"}), "deny"),
       ("Agent v popředí (false) se smlouvou", pre("Agent", {**S, "prompt": SM, "run_in_background": False}), "deny"),
-      ("Agent na pozadí bez smlouvy", pre("Agent", {**S, "prompt": "x", "run_in_background": True}), "deny"),
-      ("Agent na pozadí jen s HOTOVO", pre("Agent", {**S, "prompt": "HOTOVO: x", "run_in_background": True}), "deny"),
-      ("Agent na pozadí jen s PŘI CHYBĚ", pre("Agent", {**S, "prompt": "PŘI CHYBĚ: x", "run_in_background": True}), "deny"),
       ("Agent na pozadí se smlouvou", pre("Agent", {**S, "prompt": SM, "run_in_background": True}), "allow"),
       ("Agent na pozadí se smlouvou (řetězec true)", pre("Agent", {**S, "prompt": SM, "run_in_background": "true"}), "allow"),
       ("Agent Explore v popředí (false) taky deny", pre("Agent", {**S, "prompt": SM, "subagent_type": "Explore", "run_in_background": False}), "deny"),
-      ("Agent volaný subagentem se hlídá taky", pre("Agent", {**S, "prompt": "x"}, agent_id="a1"), "deny"),
+      ("Agent volaný subagentem se hlídá taky", pre("Agent", {**S, "prompt": SM, "run_in_background": False}, agent_id="a1"), "deny"),
       ("SendMessage dlouhá bez smlouvy", pre("SendMessage", {"to": "bridge:session_X", "message": LONG}), "deny"),
       ("SendMessage dlouhá jen s HOTOVO", pre("SendMessage", {"to": "bridge:session_X", "message": LONG + "HOTOVO: x"}), "deny"),
       ("SendMessage dlouhá se smlouvou", pre("SendMessage", {"to": "bridge:session_X", "message": LONG + SM}), "allow"),
@@ -371,8 +366,7 @@ T += [("dohoda: opus podle dohody -> allow + systemMessage",
       ("dohoda: Workflow v projektu bez workflow -> deny", why(hook("Workflow", {}, cwd=PJ3), "poradi: bez workflow"), True),
       ("dohoda: dílna fable mimo dohodu -> deny", dec(hook("mcp__claude_ai_D_lna__zadej_ukol", {"vedouci": "fable"}, cwd=PJ3)), "deny"),
       ("dohoda: dílna opus podle dohody -> allow", dec(hook("mcp__claude_ai_D_lna__zadej_ukol", {"vedouci": "opus"}, cwd=PJ3)), "allow"),
-      # pořadí: smlouva a pozadí mají přednost a nic nepřičtou; doplnění run_in_background funguje i s dohodou
-      ("pořadí: bez smlouvy, opus podle dohody -> deny", dec(hook("Agent", {"prompt": "x", "model": "opus", "run_in_background": True}, cwd=PJ2)), "deny"),
+      # pořadí: popředí má přednost a nic nepřičte; doplnění run_in_background funguje i s dohodou
       ("pořadí: v popředí, opus podle dohody -> deny", dec(hook("Agent", {**AG, "model": "opus", "run_in_background": False}, cwd=PJ2)), "deny"),
       ("  zamítnuté nic nepřičetly", (0, pocty().get("soubeh")), None),
       ("pořadí: opus bez run_in_background -> allow + doplněné true + systemMessage",

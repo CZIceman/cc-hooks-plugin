@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test dohledu nad delegovanou prací (0.12.0): Stop hook (blok), SessionStart (otevřené delegace z minula)
+"""Test dohledu nad delegovanou prací (0.12.0, od 0.20.0 blok jen u zadání jiné session): Stop hook (blok), SessionStart (otevřené delegace z minula)
 a modul dohled.py na syntetických přepisech. Tvary záznamů jsou převzaté ze skutečných přepisů
 (~/.claude/projects/*/*.jsonl, viz README „Od 0.12.0“)."""
 import json, os, subprocess, sys, tempfile, time
@@ -105,40 +105,48 @@ t1, a1, ag1 = agent()
 t2, b2, ba2 = bash()
 cid1, cr1 = cron()
 # ---------- Stop: kniha z přepisu ----------
-check("Agent na pozadí bez budíku -> block", stopdec([USER] + ag1)[1], "block")
-check("  důvod nese popis a počet", all(s in stopdec([USER] + ag1)[2] for s in ("1 otevřených", "Výpočet A", a1, "CronCreate")), True)
-check("  + recurring budík -> nic", stopdec([USER] + ag1 + cr1)[1], "-")
-check("  + one-shot v budoucnu -> nic", stopdec([USER] + ag1 + cron(False, (NOW + 3600) * 1000)[1])[1], "-")
-check("  + one-shot už prošlý -> block", stopdec([USER] + ag1 + cron(False, (NOW - 60) * 1000)[1])[1], "block")
-check("  + recurring starší 7 dní -> block", stopdec([USER] + ag1 + cron(True, age=8 * 86400)[1])[1], "block")
-check("  + recurring 6 dní starý -> nic", stopdec([USER] + ag1 + cron(True, age=6 * 86400)[1])[1], "-")
-check("  + budík smazaný CronDelete -> block", stopdec([USER] + ag1 + cr1 + crondel(cid1))[1], "block")
-check("  recurring bez klíče recurring (výchozí true)", stopdec([USER] + ag1 + cron(None, nxt=None)[1])[1], "-")
-check("task-notification completed -> nic", stopdec([USER] + ag1 + [note(a1, t1)])[1], "-")
-check("task-notification failed -> nic", stopdec([USER] + ag1 + [note(a1, t1, "failed")])[1], "-")
-check("task-notification killed -> nic", stopdec([USER] + ag1 + [note(a1, t1, "killed")])[1], "-")
-check("task-notification jako attachment -> nic", stopdec([USER] + ag1 + [note_att(a1, t1)])[1], "-")
-check("mezitímní oznámení (waiting on…) -> block", stopdec([USER] + ag1 + [note(a1, t1, "completed",
-      'Agent "x" is waiting on its own background work', "This agent has not reported yet: it is waiting on its own background work")])[1], "block")
-check("  pak konečné oznámení -> nic", stopdec([USER] + ag1 + [note(a1, t1, "completed", "waiting on its own background work", "has not reported yet"), note(a1, t1)])[1], "-")
-check("oznámení jiného ID nic nezavře", stopdec([USER] + ag1 + [note("jine", "toolu_jine")])[1], "block")
-check("TaskStop uzavře", stopdec([USER] + ag1 + stop(a1))[1], "-")
-check("Bash na pozadí bez budíku -> block", stopdec([USER] + ba2)[1], "block")
-check("  oznámení uzavře (podle task-id)", stopdec([USER] + ba2 + [note(b2, t2, summary="Background command completed")])[1], "-")
-check("  sběrné oznámení po restartu uzavře", stopdec([USER] + ba2 + [orphan(b2, "bjine")])[1], "-")
-check("  TaskStop uzavře", stopdec([USER] + ba2 + stop(b2))[1], "-")
-check("Agent bez parametru spuštěný na pozadí je delegace (0.17.1)", stopdec([USER] + agent(bg=None)[2])[1], "block")
+# Od 0.20.0 Stop blokuje jen zadání jiné session bez budíku: subagenty a příkazy na pozadí sleduje Claude Code
+# sám a po skončení tah probudí. Kniha je (a), (b) eviduje dál kvůli SessionStart (restart je ukončí).
+PEER = "bridge:session_017ABC"
+M = "HOTOVO: soubor tabulka.csv. PŘI CHYBĚ: opravit a hlásit."
+ms = send(PEER, M)
+nopen = lambda items: len(dohled.scan(tr(items + [FINAL]))["open"])
+check("Agent na pozadí bez budíku -> nic (hlídá Claude Code)", stopdec([USER] + ag1)[1], "-")
+check("Bash na pozadí bez budíku -> nic (hlídá Claude Code)", stopdec([USER] + ba2)[1], "-")
+check("  kniha je eviduje dál (pro SessionStart)", (nopen([USER] + ag1), nopen([USER] + ba2)), (1, 1))
+check("zadání jiné session bez budíku -> block", stopdec([USER] + ms)[1], "block")
+check("  důvod nese adresáta a počet", all(s in stopdec([USER] + ms)[2] for s in ("1 otevřených", PEER, "CronCreate")), True)
+check("  + Agent na pozadí: počítá jen zadání", "1 otevřených" in stopdec([USER] + ag1 + ms)[2], True)
+check("  + recurring budík -> nic", stopdec([USER] + ms + cr1)[1], "-")
+check("  + one-shot v budoucnu -> nic", stopdec([USER] + ms + cron(False, (NOW + 3600) * 1000)[1])[1], "-")
+check("  + one-shot už prošlý -> block", stopdec([USER] + ms + cron(False, (NOW - 60) * 1000)[1])[1], "block")
+check("  + recurring starší 7 dní -> block", stopdec([USER] + ms + cron(True, age=8 * 86400)[1])[1], "block")
+check("  + recurring 6 dní starý -> nic", stopdec([USER] + ms + cron(True, age=6 * 86400)[1])[1], "-")
+check("  + budík smazaný CronDelete -> block", stopdec([USER] + ms + cr1 + crondel(cid1))[1], "block")
+check("  recurring bez klíče recurring (výchozí true)", stopdec([USER] + ms + cron(None, nxt=None)[1])[1], "-")
+# kniha (a), (b): otevření a uzavření
+check("task-notification completed uzavře", nopen([USER] + ag1 + [note(a1, t1)]), 0)
+check("task-notification failed uzavře", nopen([USER] + ag1 + [note(a1, t1, "failed")]), 0)
+check("task-notification killed uzavře", nopen([USER] + ag1 + [note(a1, t1, "killed")]), 0)
+check("task-notification jako attachment uzavře", nopen([USER] + ag1 + [note_att(a1, t1)]), 0)
+check("mezitímní oznámení (waiting on…) neuzavře", nopen([USER] + ag1 + [note(a1, t1, "completed",
+      'Agent "x" is waiting on its own background work', "This agent has not reported yet: it is waiting on its own background work")]), 1)
+check("  pak konečné oznámení uzavře", nopen([USER] + ag1 + [note(a1, t1, "completed", "waiting on its own background work", "has not reported yet"), note(a1, t1)]), 0)
+check("oznámení jiného ID nic nezavře", nopen([USER] + ag1 + [note("jine", "toolu_jine")]), 1)
+check("TaskStop uzavře", nopen([USER] + ag1 + stop(a1)), 0)
+check("Bash: oznámení uzavře (podle task-id)", nopen([USER] + ba2 + [note(b2, t2, summary="Background command completed")]), 0)
+check("  sběrné oznámení po restartu uzavře", nopen([USER] + ba2 + [orphan(b2, "bjine")]), 0)
+check("  TaskStop uzavře", nopen([USER] + ba2 + stop(b2)), 0)
+check("Agent bez parametru spuštěný na pozadí je delegace (0.17.1)", nopen([USER] + agent(bg=None)[2]), 1)
 _tf = nid()
 check("Agent bez parametru doběhlý v popředí není delegace",
-      stopdec([USER, use("Agent", {"description": "d", "prompt": "HOTOVO: x PŘI CHYBĚ: y"}, _tf),
-               res(_tf, "Výsledek agenta.", {"status": "completed", "content": []})])[1], "-")
-check("Agent run_in_background \"true\" (řetězec)", stopdec([USER] + agent(bg="true")[2])[1], "block")
-check("Agent run_in_background false", stopdec([USER] + agent(bg=False)[2])[1], "-")
-check("spuštění selhalo (is_error) není delegace", stopdec([USER] + agent(ok=False)[2])[1], "-")
-check("dvě delegace, jedna uzavřena -> block s 1", "1 otevřených" in stopdec([USER] + ag1 + agent("B", aid="ab")[2] + [note(a1, t1)])[2], True)
+      nopen([USER, use("Agent", {"description": "d", "prompt": "x"}, _tf),
+             res(_tf, "Výsledek agenta.", {"status": "completed", "content": []})]), 0)
+check("Agent run_in_background \"true\" (řetězec)", nopen([USER] + agent(bg="true")[2]), 1)
+check("Agent run_in_background false", nopen([USER] + agent(bg=False)[2]), 0)
+check("spuštění selhalo (is_error) není delegace", nopen([USER] + agent(ok=False)[2]), 0)
+check("dvě delegace, jedna uzavřena -> 1", nopen([USER] + ag1 + agent("B", aid="ab")[2] + [note(a1, t1)]), 1)
 # (c) zadání jiné session
-PEER = "bridge:session_017ABC"
-M = "HOTOVO: soubor tabulka.csv. ODHAD: 30 min. SIGNÁL: každých 10 min. PŘI CHYBĚ: opravit a hlásit."
 check("zadání jiné session s HOTOVO: -> block", stopdec([USER] + send(PEER, M))[1], "block")
 check("  zpráva [ACK] se nepočítá", stopdec([USER] + send(PEER, "[ACK] přijato, HOTOVO: …"))[1], "-")
 check("  zpráva STAV: se nepočítá", stopdec([USER] + send(PEER, "STAV: běží; HOTOVO: …"))[1], "-")
@@ -156,9 +164,9 @@ check("  zpráva od téže session bez STAV: neuzavře", stopdec([USER] + send(P
 check("  vlastní odchozí STAV: zrušeno uzavře", stopdec([USER] + send(PEER, M) + send(PEER, "STAV: zrušeno, úkol neplatí"))[1], "-")
 check("  příchozí STAV: hotovo PŘED zadáním neuzavře", stopdec([USER, peer(PEER, "Worker", "STAV: hotovo")] + send(PEER, M))[1], "block")
 # ---------- ochrany ----------
-check("stop_hook_active mlčí", stopdec([USER] + ag1, stop_hook_active=True)[1], "-")
-check("MAREK_DOHLED=off vypíná", stopdec([USER] + ag1, env={"MAREK_DOHLED": "off"})[1], "-")
-check("MAREK_STOP_MODE=advisory: dohled blokuje i tak", stopdec([USER] + ag1, env={"MAREK_STOP_MODE": "advisory"})[1], "block")
+check("stop_hook_active mlčí", stopdec([USER] + ms, stop_hook_active=True)[1], "-")
+check("MAREK_DOHLED=off vypíná", stopdec([USER] + ms, env={"MAREK_DOHLED": "off"})[1], "-")
+check("MAREK_STOP_MODE=advisory: dohled blokuje i tak", stopdec([USER] + ms, env={"MAREK_STOP_MODE": "advisory"})[1], "block")
 check("rozbité řádky v přepisu -> rc 0", subprocess.run([sys.executable, os.path.join(D, "stop-guard.py")], capture_output=True, text=True,
       input=json.dumps({"transcript_path": tr([USER] + ag1, raw='{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Agent"\n{špatně\n')})).returncode, 0)
 check("chybějící přepis -> nic", subprocess.run([sys.executable, os.path.join(D, "stop-guard.py")], capture_output=True, text=True,

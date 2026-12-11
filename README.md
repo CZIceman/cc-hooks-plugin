@@ -175,7 +175,8 @@ tajemství se tam nehodnotí.
 Zahazování `AskUserQuestion` podle textu otázky a blok otázky na konci tahu (oboje 0.7.0) jsou zrušené: heuristika by
 zamítla 22 z 35 skutečných otázek, i schválení kopírování dat, které si Marek vyhradil. Kdy se ptát, určuje `pravidla.txt`.
 
-Brána báze: dokud session nezavolala `pravidla`, hook zamítne nástroje kromě `ToolSearch`, `AskUserQuestion`,
+Brána báze (od 0.20.0 jen u Codexu, viz [Od 0.20.0](#od-0200-méně-předepsaného-postupu-podle-anthropicu-rozhodnutí-marka-11-12-2026)):
+dokud session nezavolala `pravidla`, hook zamítne nástroje kromě `ToolSearch`, `AskUserQuestion`,
 `ReadNotifications` a nástrojů báze; po 2 zamítnutích propustí (konektor nemusí být dostupný). Subagenty nehlídá.
 Stav je v `$XDG_RUNTIME_DIR/marek-hooks/<session_id>.baze`.
 
@@ -287,11 +288,11 @@ Marek notifikaci). Návrh: `NAVRH_dohled_agentu.md` (session Winglety), schvále
 pro vnějšího hlídače) a C (ntfy, vnější hlídač) se nedělají.
 
 **Co přibylo.**
-- **A, `pravidla.txt`: sekce „Kdo deleguje, ten hlídá“.** Zadání má HOTOVO / ODHAD / SIGNÁL / PŘI CHYBĚ; každý subagent běží na pozadí;
+- **A, `pravidla.txt`: sekce „Kdo deleguje, ten hlídá“.** *(Od 0.20.0 zúženo, viz [Od 0.20.0](#od-0200-méně-předepsaného-postupu-podle-anthropicu-rozhodnutí-marka-11-12-2026).)* Zadání má HOTOVO / ODHAD / SIGNÁL / PŘI CHYBĚ; každý subagent běží na pozadí;
   budík `CronCreate` (nejvýš po 15 min) se zakládá s první otevřenou delegací a ruší po poslední; při probuzení šéf kontroluje skutečný
   stav (u subagenta `stat` jeho výstupního souboru, beze změny déle než 15 min = stojí); nejde-li to vyřešit, píše Markovi přes
   `PushNotification` (nativní notifikace Claude na telefon přes Remote Control; ne ntfy).
-- **B1 + B2, `stop-guard.py` + sdílený modul `hooks/dohled.py`: Stop blokuje, když je otevřená delegace a žádný budík.**
+- **B1 + B2, `stop-guard.py` + sdílený modul `hooks/dohled.py`: Stop blokuje, když je otevřená delegace a žádný budík.** *(Od 0.20.0 zúženo, viz [Od 0.20.0](#od-0200-méně-předepsaného-postupu-podle-anthropicu-rozhodnutí-marka-11-12-2026).)*
   Kniha delegací se **nevede v souboru ani novými hooky**; Stop ji při každém volání odvodí z přepisu session (`transcript_path`).
   Blok je vždy `decision: block`, i při `MAREK_STOP_MODE=advisory`; při `stop_hook_active` hook mlčí (žádná smyčka).
   - *Otevřená delegace:* (a) `Agent`, který se opravdu spustil na pozadí (`toolUseResult.status == "async_launched"`);
@@ -308,7 +309,7 @@ pro vnějšího hlídače) a C (ntfy, vnější hlídač) se nedělají.
     pravidel, ne v hooku).
   - *Výkon:* přepis se čte po řádcích jako bajty a JSON se parsuje jen u řádků s klíčovými slovy; 377 MB přepis 0,5 s, 77 MB
     syntetický 0,05 s; rozpočet 1 s, po jeho překročení nebo při chybě fail-open (nic se neblokuje). Nedopsaný poslední řádek se přeskočí.
-- **B3, `pretool-guard.py`: zadání musí mít smlouvu.** `Agent` (jakýkoli `subagent_type`, i volaný subagentem) musí mít
+- **B3, `pretool-guard.py`: zadání musí mít smlouvu.** *(Od 0.20.0 zúženo, viz [Od 0.20.0](#od-0200-méně-předepsaného-postupu-podle-anthropicu-rozhodnutí-marka-11-12-2026).)* `Agent` (jakýkoli `subagent_type`, i volaný subagentem) musí mít
   prompt s `HOTOVO:` i `PŘI CHYBĚ:` a nesmí mít `run_in_background: false`, jinak `deny` („Subagent musí běžet na pozadí … Agent
   v popředí blokuje tah a během něj se nespustí žádný budík, takže by ho nikdo nehlídal“). Chybí-li `run_in_background`, hook ho
   od 0.17.1 doplní na `true` (`updatedInput`) a volání povolí; dřív ho zamítal, viz [0.17.1](#0171). Důvod (Marek): i krátký subagent může běžet hodiny;
@@ -427,6 +428,31 @@ Vzor (JSON nemá komentáře; vysvětlivky jsou pod ním):
 - Ochrana chráněných cest (starší obecná mezera, týká se i `settings.json`): zápis přes `dd of=`, `curl -o`, `wget -O`,
   `rsync`, `scp`, `tar -C`, `unzip -d`, `awk -i inplace`, `sponge`, `ed`/`ex`/`vim -es`, `git -C … checkout`, nástroj
   `MultiEdit` a souborové nástroje MCP.
+
+### Od 0.20.0: méně předepsaného postupu podle Anthropicu (rozhodnutí Marka, 11. 12. 2026)
+
+Podklad: článek Anthropicu „Unhobbling agent harnesses“ (Lance Martin, 8. 12. 2026) a audit podle návodů `prompt-audit` a
+`harness-audit` ze skillu `claude-api` (zpráva a návrh: `~/claude/unhobbling-audit/`). Článek doporučuje vypustit kontroly po
+každém kroku, pevně předepsaný postup a povinné náležitosti delegace, protože současné modely je dělají samy nebo je
+harness dělá za ně; pojistky hranic a schválení zůstávají. Marek schválil bod 1 auditu (dohled a brána báze).
+
+- **Brána báze jen pro Codex.** `pretool-guard.py` u Claude už nezamítá nástroje, dokud session nezavolá `pravidla`.
+  Pokyn hledat v bázi dává SessionStart (`baze-start.sh`) i s důvodem; zamítnutí přidávalo jen kolo navíc (v session
+  11. 12. zamítlo WebSearch a načtení stránky). U Codexu (modely GPT, mimo doporučení Anthropicu) zůstává beze změny.
+  Brzda zápisu do báze zůstává u obou.
+- **Subagent bez smlouvy.** `Agent` už nemusí mít `HOTOVO:` a `PŘI CHYBĚ:`. `run_in_background: false` dál `deny` a
+  chybějící parametr se dál doplní na `true`. Zadání jiné session (`SendMessage` nad 300 znaků) štítky mít musí dál: z nich
+  dohled vede knihu otevřených zadání. Codex (`spawn_agent`) beze změny.
+- **Stop blokuje jen zadání jiné session bez budíku.** Subagenty a příkazy na pozadí sleduje Claude Code a po skončení tah
+  probudí (popis nástroje `ScheduleWakeup`: „Do NOT schedule a short-interval wakeup to poll for background work you
+  started“). Kniha je (a), (b) eviduje dál, `dohled-start.py` je po restartu ohlásí (restart je ukončí, to model sám nepozná);
+  pokyn zakládat budík z jeho hlášení zmizel.
+- **`pravidla.txt`, „Kdo deleguje, ten hlídá“:** zadání podřízenému = cíl, podle čeho pozná hotovo, co smí při chybě;
+  zmizely ODHAD, SIGNÁL, povinné pozadí, budík u každé delegace a kontrola výstupního souboru přes `stat`. Budík zůstává
+  pro práci, o které Claude Code neví (zadání jiné session, proces na jiném stroji).
+- `codex/AGENTS.md` a `chatgpt/vlastni-pokyny.md` se nemění (jiné modely).
+- Ověřeno: `tests/test-hooks.py` 381/381, `test-dohled.py` 70/70, `test-stop.py`, `test-codex-parita.py` 13/13, `test-ack.py`,
+  `test-statusline-start.py` bez chyb. **Neověřeno živě:** chování v session po aktualizaci pluginu.
 
 ### Od 0.19.2: pojmenované relace Codexu a OpenCode (Marek, 10. 12. 2026)
 

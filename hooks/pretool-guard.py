@@ -291,14 +291,15 @@ def write_state(path, value):
 def check_brain(path, rules_called, write_call, free):
     if rules_called:
         write_state(path, "ok")
-    elif not free and not os.path.exists(path):
+    elif CODEX and not free and not os.path.exists(path):
+        # Brána jen pro Codex (modely GPT). Claude ji od 0.20.0 nemá: pokyn hledat v bázi dává SessionStart
+        # i s důvodem a zamítnutí jen přidávalo kolo navíc (článek Anthropicu „Unhobbling agent harnesses“, 8. 12. 2026).
         count_path = path + ".n"
         n = int(read_state(count_path, "0"))
         if n < 2:
             write_state(count_path, str(n + 1))
-            hint = ("Použij nástroje MCP serveru second-brain." if CODEX
-                    else "Nástroje načti přes ToolSearch (dotaz „Second Brain“).")
-            out("deny", "Pravidlo báze: než začneš cokoli řešit, zavolej `pravidla` (a `hledej`). " + hint)
+            out("deny", "Pravidlo báze: než začneš cokoli řešit, zavolej `pravidla` (a `hledej`). "
+                "Použij nástroje MCP serveru second-brain.")
     if write_call and os.environ.get("MAREK_ZAPIS_BRZDA", "on") != "off":
         try:
             turn_id, worked, asked = codex_work() if CODEX else claude_work()
@@ -358,9 +359,6 @@ if os.environ.get("MAREK_DOHLED", "on").strip().lower() != "off":
             out("deny", "Subagent musí dostat smlouvu HOTOVO, ODHAD, SIGNÁL, PŘI CHYBĚ.")
     elif not CODEX and tool == "Agent":
         _bg = ti.get("run_in_background")
-        _pr = ti.get("prompt") if isinstance(ti.get("prompt"), str) else ""
-        if "HOTOVO:" not in _pr or "PŘI CHYBĚ:" not in _pr:
-            out("deny", "Subagent musí dostat smlouvu HOTOVO, ODHAD, SIGNÁL, PŘI CHYBĚ.")
         if _bg is None:
             # Od 0.17.1: chybějící parametr doplní hook sám. Claude Code ho u některých modelů z nástroje odebírá
             # a agenta pouští vždy na pozadí (Fable 5.2, 2.1.329, 23. 11. 2026); hook ho pak nevidí, ani když ho

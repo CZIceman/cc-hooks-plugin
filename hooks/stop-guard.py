@@ -43,12 +43,13 @@ try:
     if _s and _s["open"] and CODEX:
         dohled_msg = ("Dohled: otevřené delegace: %s. Ověř stav podle ID nebo dokonči jejich hlídání, "
                       "než ukončíš tah. V případě chyby uveď konkrétní stav." % dohled.describe(_s["open"]))
-    elif _s and _s["open"] and not _s["alarm"]:
-        _o = _s["open"]
+    elif _s and not _s["alarm"] and [o for o in _s["open"] if o["kind"] == "msg"]:
+        # Subagenty a příkazy na pozadí sleduje Claude Code sám a po skončení tah probudí; budík potřebuje
+        # jen zadání jiné session, o kterém harness neví.
+        _o = [o for o in _s["open"] if o["kind"] == "msg"]
         dohled_msg = ("Dohled: máš %d otevřených delegací a žádné naplánované probuzení: %s. "
                       "Naplánuj kontrolu (CronCreate nejvýš po 15 min), nebo delegace uzavři "
-                      "(subagent/příkaz: TaskStop; zadání jiné session: její zpráva „STAV: hotovo“, "
-                      "nebo ji zrušíš zprávou „STAV: zrušeno“)." % (len(_o), dohled.describe(_o)))
+                      "(její zpráva „STAV: hotovo“, nebo ji zrušíš zprávou „STAV: zrušeno“)." % (len(_o), dohled.describe(_o)))
 except Exception:
     dohled_msg = ""
 
