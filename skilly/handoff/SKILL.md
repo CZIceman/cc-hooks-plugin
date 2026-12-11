@@ -56,10 +56,10 @@ Nepatří tam: rozpracovaný stav projektu (ten jde do HANDOFF), hesla a tokeny.
 
 Postup:
 1. Nejdřív si z konverzace **vypiš seznam kandidátů** (jedna věta na každý). Projdi celou session, ne jen konec.
-2. Konektor Second Brain: `pravidla` (jednou za session, řiď se jimi). U každého kandidáta `hledej` (1–3 klíčová slova).
+2. Konektor Second Brain: `pravidla` a před prvním zápisem `pravidla(cast="zapis")` (jednou za session, řiď se jimi). U každého kandidáta `hledej` (1–3 klíčová slova).
    - Záznam k tématu existuje → `cti` a **přepiš ho** s novým zjištěním (`expected_revision` z `cti`).
    - Neexistuje → nový záznam podle `sablony/typy-zaznamu.md`.
-   - `zapis` s `kdo` = `cc-` + `hostname -s` a `proc` (jedna věta). Jedna věc na záznam.
+   - `zapis` s `kdo` = `cc-` (Claude Code), `codex-` nebo `opencode-` + `hostname -s` a `proc` (jedna věta). Jedna věc na záznam.
    - Značka ověření: `test` jen pro to, co bylo v této session opravdu spuštěno a výsledek viděn.
 3. Zapsané je jen to, co `zapis` potvrdil (cesta + revize).
 4. Chybí-li konektor nebo nástroj `zapis`: napiš „zápis do báze neproběhl: chybí zapis — obnov konektor

@@ -9,6 +9,8 @@ repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cil="${1:-$HOME/Archiv/skilly-k-nahrani}"
 shift || true
 mkdir -p "$cil"
+cil="$(cd "$cil" && pwd)"
+shopt -s nullglob
 datum="$(date +%F)"
 jmena=("$@")
 if [ ${#jmena[@]} -eq 0 ]; then

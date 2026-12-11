@@ -18,7 +18,7 @@ který tiše přeskakuje soubory z `.gitignore`). **Proměnné shellu mezi volá
 **0a. Projekt.** Spusť v adresáři projektu a výsledek nech uživatele potvrdit:
 
 ```bash
-echo "projekt: $PWD  repo: $(git rev-parse --show-toplevel 2>/dev/null || echo '(není git repo)')  remote: $(git remote get-url origin 2>/dev/null || echo '-')"
+echo "projekt: $PWD  repo: $(git rev-parse --show-toplevel 2>/dev/null || echo '(není git repo)')  remote: $( (git remote get-url origin 2>/dev/null || echo '-') | sed -E 's#://[^/@]+@#://***@#')"
 ```
 
 Potvrzený adresář je **kořen projektu** pro celý úklid (může být podsložkou repa, pak se commituje

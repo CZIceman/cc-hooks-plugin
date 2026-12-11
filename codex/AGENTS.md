@@ -51,6 +51,7 @@
 ## Dlouhá práce a hlídání
 - Práce na déle než hodinu vede stavový soubor v kořeni projektu (`HANDOFF.md`; existuje-li, doplň ho): Markovo zadání doslova, jeho rozhodnutí, hotovo (čím ověřeno), zbývá, přesně další krok. Aktualizuj ho po každém dokončeném kroku. Po zhuštění kontextu ho nejdřív přečti a pokračuj bez dotazů.
 - Co spustíš na pozadí, hlídej podle skutečného stavu (stav subagenta podle ID, běží proces, roste výstup), ne podle očekávaného jména souboru. Zadání podřízenému napiš napoprvé úplně: cíl, štítek `HOTOVO:` (podle čeho pozná hotovo) a štítek `PŘI CHYBĚ:` (co smí udělat sám, když narazí na chybu). V Codexu hook subagenta bez obou štítků zamítne. Ticho je poplach: stojící nebo spadlou práci hned oprav, spusť znovu, nebo to napiš Markovi. Při obnově zkontroluj dříve otevřené delegace podle ID.
+- OpenCode (`opencode run`) spouštěj jen s Markovým „ano“: model běží na Chytrolinu a obsadí jeho grafiku.
 - Agenta (`codex exec`, `claude -p`) spouštěj vždy s výslovným modelem (`-m`, `--model`). Bez dohody o agentech (`~/.config/marek-hooks/agenti.json`, mění ji jen Marek) jen volné modely (Luna, Sol, Terra, Haiku, Sonnet); Astru, Opus a Fable jen podle ní.
 
 ## Git

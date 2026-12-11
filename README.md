@@ -447,7 +447,11 @@ nakopírovaný `humanizer-cs` a OpenCode neměl žádná pravidla.
 - Do claude.ai (Claude Code přes účet, chat, Cowork) se nahrávají ručně, účet nemá rozhraní pro nahrání z příkazové
   řádky: `bash skilly/zabal.sh` zabalí zipy `<jméno>-<datum>.zip` do `~/Archiv/skilly-k-nahrani/` (bez `agents/`,
   existující zip nepřepíše), Marek je nahraje v Customize → Skills.
-- OpenCode bere skilly z `~/.claude/skills` (tedy z účtu), nic dalšího nepotřebuje.
+- OpenCode bere skilly z `~/.claude/skills` (tedy z účtu). `kosik-nakup` má v `opencode.jsonc` zakázaný
+  (`"permission": { "skill": { "kosik-nakup": "deny" } }`; `opencode debug config` ho 11. 12. 2026 načetl jako
+  `permissions: skill kosik-nakup deny`, skrytí před modelem bez běhu modelu neověřeno).
+- Přechod ze staré ruční instalace: `~/.agents/skills/humanizer-cs` odstranit (přesunout do `~/Archiv`), jinak ho
+  Codex nabízí dvakrát (`humanizer-cs` a `marek-cc-hooks:humanizer-cs`, ověřeno `codex debug prompt-input`).
 - Úprava skillu: změnit v repu, commit, push, zabalit a dát Markovi nahrát. Kopie v `~/.claude/skills/synced/` se neupravují
   (přepíše je synchronizace účtu).
 
