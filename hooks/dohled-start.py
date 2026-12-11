@@ -24,6 +24,9 @@ try:
         print("Otevřené delegace z minula: %s – ověř jejich stav (běží proces, čerstvý výstup, zpráva od "
               "podřízeného), než budeš pokračovat. Restart session subagenty i příkazy na pozadí ukončí; "
               "neběží-li, uzavři je (TaskStop) a zadej práci znovu." % dohled.describe(s["open"]))
+        if d.get("source") == "resume" and any(o["kind"] == "msg" for o in s["open"]):
+            print("Zadání jiné session běží dál, ale budíky restart zrušil: založ nový (CronCreate nejvýš po 15 min), "
+                  "nebo zadání uzavři zprávou „STAV: zrušeno“.")
 except SystemExit:
     raise
 except Exception:

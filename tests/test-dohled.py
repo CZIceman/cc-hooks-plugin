@@ -124,6 +124,15 @@ check("  + recurring starší 7 dní -> block", stopdec([USER] + ms + cron(True,
 check("  + recurring 6 dní starý -> nic", stopdec([USER] + ms + cron(True, age=6 * 86400)[1])[1], "-")
 check("  + budík smazaný CronDelete -> block", stopdec([USER] + ms + cr1 + crondel(cid1))[1], "block")
 check("  recurring bez klíče recurring (výchozí true)", stopdec([USER] + ms + cron(None, nxt=None)[1])[1], "-")
+# souběžná volání v jedné zprávě (křížová kontrola 0.20.0): Agent i SendMessage se evidují
+_ta, _tm = nid(), nid()
+_both = {"type": "assistant", "timestamp": iso(NOW), "message": {"role": "assistant", "content": [
+    use("Agent", {"description": "Výpočet", "prompt": "x"}, _ta)["message"]["content"][0],
+    send(PEER, M, tid=_tm)[0]["message"]["content"][0]]}}
+_par = [USER, _both, res(_ta, "Async agent launched", {"isAsync": True, "status": "async_launched", "agentId": "a1"}),
+        send(PEER, M, tid=_tm)[1]]
+check("Agent + SendMessage v jedné zprávě -> block", stopdec(_par)[1], "block")
+check("  kniha má obě delegace", nopen(_par), 2)
 # kniha (a), (b): otevření a uzavření
 check("task-notification completed uzavře", nopen([USER] + ag1 + [note(a1, t1)]), 0)
 check("task-notification failed uzavře", nopen([USER] + ag1 + [note(a1, t1, "failed")]), 0)
@@ -182,6 +191,9 @@ check("startup nevypíše nic", start([USER] + ag1, "startup")[1], "")
 check("clear nevypíše nic", start([USER] + ag1, "clear")[1], "")
 check("resume bez otevřených delegací nevypíše nic", start([USER] + ag1 + [note(a1, t1)], "resume")[1], "")
 check("resume po sběrném oznámení nevypíše nic", start([USER] + ba2 + [orphan(b2)], "resume")[1], "")
+check("resume: zadání jiné session -> připomene nový budík", "CronCreate" in start([USER] + ms + cr1, "resume")[1], True)
+check("compact: zadání jiné session budík nepřipomíná (budíky žijí)", "CronCreate" in start([USER] + ms + cr1, "compact")[1], False)
+check("resume: jen subagent -> budík nepřipomíná", "CronCreate" in start([USER] + ag1, "resume")[1], False)
 check("resume: budík nevadí (po restartu je mrtvý)", start([USER] + ag1 + cr1, "resume")[1].startswith("Otevřené"), True)
 check("resume s MAREK_DOHLED=off nevypíše nic", subprocess.run([sys.executable, os.path.join(D, "dohled-start.py")], capture_output=True, text=True,
       input=json.dumps({"transcript_path": tr([USER] + ag1), "source": "resume"}), env={**os.environ, "MAREK_DOHLED": "off"}).stdout.strip(), "")

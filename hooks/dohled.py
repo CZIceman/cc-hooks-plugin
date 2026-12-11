@@ -198,17 +198,18 @@ def _scan(path, now, budget):
 
             # ---- volání nástrojů (assistant) ----
             if b'"tool_use"' in l:
-                m = NAME_RX.search(l)
-                if m:
-                    name = m.group(1).decode()
-                    if name == "Bash" and b"run_in_background" not in l:
+                # Jedna zpráva může nést víc souběžných volání (např. Agent a SendMessage): zpracovat všechna.
+                names = {x.decode() for x in NAME_RX.findall(l)}
+                if names:
+                    if names == {"Bash"} and b"run_in_background" not in l:
                         continue
                     r = _load(l)
                     if r is None or r.get("type") != "assistant":
                         continue
                     for b in _blocks(r):
-                        if b.get("type") != "tool_use" or b.get("name") != name:
+                        if b.get("type") != "tool_use" or b.get("name") not in names:
                             continue
+                        name = b["name"]
                         inp = b.get("input") if isinstance(b.get("input"), dict) else {}
                         bid = b.get("id") or ("n%d" % n)
                         # Agent: rozhoduje výsledek (async_launched), ne parametr; Claude Code ho u některých modelů

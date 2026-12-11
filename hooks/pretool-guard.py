@@ -369,11 +369,14 @@ if os.environ.get("MAREK_DOHLED", "on").strip().lower() != "off":
                 "tah a během něj se nespustí žádný budík, takže by ho nikdo nehlídal.")
     elif not CODEX and tool == "SendMessage":
         _m = ti.get("message")
-        if isinstance(_m, str) and len(_m) > 300 and str(ti.get("to", "")).lower() != "main" \
+        _to = str(ti.get("to", ""))
+        # Od 0.20.0 štítky jen u zadání jiné session; vlastní subagent (ID a + 16 hex) je nepotřebuje.
+        if isinstance(_m, str) and len(_m) > 300 and _to.lower() != "main" \
+                and ti.get("recipient_kind") != "agent" and not re.fullmatch(r"a[0-9a-f]{16}", _to) \
                 and not _m.lstrip().startswith(("[ACK]", "STAV:", "ODPOVĚĎ:")) \
                 and not ("HOTOVO:" in _m and "PŘI CHYBĚ:" in _m):
-            out("deny", "Zadání bez smlouvy (HOTOVO, ODHAD, SIGNÁL, PŘI CHYBĚ) – doplň je, nebo pokud jde o hlášení "
-                "či odpověď, začni zprávu STAV: nebo ODPOVĚĎ:.")
+            out("deny", "Zadání jiné session bez štítků HOTOVO: a PŘI CHYBĚ: (z nich dohled vede knihu otevřených zadání) "
+                "– doplň je, nebo pokud jde o hlášení či odpověď, začni zprávu STAV: nebo ODPOVĚĎ:.")
 
 # ---------- dohoda o agentech (0.18.0, rozhodnutí Marka 6. 12. 2026): bez vypínače, nikdy okno ----------
 # 6. 12. 2026 session pustila osm subagentů bez parametru model; zdědili model session (Fable) a za čtvrt hodiny

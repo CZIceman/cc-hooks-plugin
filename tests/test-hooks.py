@@ -268,6 +268,8 @@ T += [("Agent bez parametru se smlouvou: allow", pre("Agent", {**S, "prompt": SM
       ("SendMessage STAV: dlouhá", pre("SendMessage", {"to": "bridge:session_X", "message": "STAV: " + LONG}), "allow"),
       ("SendMessage ODPOVĚĎ: dlouhá", pre("SendMessage", {"to": "bridge:session_X", "message": "ODPOVĚĎ: " + LONG}), "allow"),
       ("SendMessage dlouhá pro main", pre("SendMessage", {"to": "main", "message": LONG}), "allow"),
+      ("SendMessage dlouhá vlastnímu subagentovi (kind agent)", pre("SendMessage", {"to": "x", "recipient_kind": "agent", "message": LONG}), "allow"),
+      ("SendMessage dlouhá subagentovi podle ID", pre("SendMessage", {"to": "a9214fd35a7550bb3", "message": LONG}), "allow"),
       ("SendMessage strukturovaná zpráva", pre("SendMessage", {"to": "x", "message": {"type": "shutdown_request"}}), "allow")]
 os.environ["MAREK_DOHLED"] = "off"
 T += [("dohled vypnutý: Agent v popředí", pre("Agent", {**S, "prompt": "x"}), "allow"),

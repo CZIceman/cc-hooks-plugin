@@ -11,8 +11,8 @@ cat <<'TEXT'
 Pokyny pro shrnutí (marek-cc-hooks): práce musí po zhuštění pokračovat přesně tam, kde skončila. Ve shrnutí zachovej:
 1. Markovo zadání doslova (citace jeho zpráv, ne parafráze) a všechna jeho rozhodnutí a souhlasy, s datem.
 2. Hotovo / zbývá / přesně další krok. U hotového i čím bylo ověřeno (test, příkaz, výstup).
-3. Běžící delegace: subagenti, příkazy na pozadí a úkoly jiných session s jejich ID, popisem, smlouvou (HOTOVO, PŘI CHYBĚ)
-   a co se od nich čeká; naplánované budíky (CronCreate) s ID a intervalem.
+3. Běžící delegace: subagenti, příkazy na pozadí a úkoly jiných session s jejich ID, popisem a tím, co se od nich čeká
+   (u úkolů jiných session i štítky HOTOVO, PŘI CHYBĚ); naplánované budíky (CronCreate) s ID a intervalem.
 4. Cestu ke stavovému souboru práce (HANDOFF.md apod.), klíčové soubory, větve a commity.
 5. Slepé uličky a chyby s hláškou, ať se neopakují.
 6. Co Marek viděl, ale ještě není v bázi Second Brain: označ „čeká na zápis do báze“ (kam a co).

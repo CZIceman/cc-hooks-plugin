@@ -17,9 +17,9 @@ a `~/.claude/CLAUDE.md` se přes účet nesynchronizuje, proto jdou pravidla hoo
 | `baze-start.sh` | `SessionStart` | připomene bázi: než se začne cokoli řešit, nejdřív `pravidla` a `hledej` (levné, možná jsme to už řešili nebo víme, co nefunguje); výsledek nejdřív předložit Markovi, do báze zapisovat až po jeho reakci, jednou za téma (od 0.10.0) |
 | `pravidla-start.sh` | `SessionStart` | vloží do kontextu obsah `pravidla.txt` (komunikace česky, dokumentace průběžně, nevymýšlej si, hotovo až po ověření, nejdřív výsledek a pak zápis do báze, samostatná práce bez zbytečných dotazů, git, utrácení a volby, citlivé údaje, dílna); běží při startu, obnově i po zhuštění kontextu (bez matcheru); od 0.13.0 po zhuštění (`source` `compact`) přidá připomínku: přečíst stavový soubor, ověřit delegace a budíky, pokračovat bez dotazů |
 | `baze-precompact.sh` | `PreCompact` | od 0.13.0 **instrukce pro shrnutí** (stdout PreCompact čte model, který píše shrnutí): zadání Marka doslova, jeho rozhodnutí, hotovo/zbývá/další krok, běžící delegace a budíky s ID, cesta ke stavovému souboru, slepé uličky, co čeká na zápis do báze. Neblokuje (viz „Od 0.13.0“) |
-| `pretool-guard.py` | `PreToolUse` | **jediný strážce: okno oprávnění (`ask`) jen na nevratnou ztrátu dat, čtení tajemství a změnu nastavení Claude, ostatní výslovně povolí (`allow`)** (od 0.11.0, viz níže), brána báze a brzda zápisu do báze (od 0.10.0); od 0.12.0 zamítne `Agent` v popředí nebo bez smlouvy a dlouhé `SendMessage` bez smlouvy (dohled, viz níže); od 0.18.0 dohoda o agentech: agent bez modelu nebo s drahým modelem mimo dohodu `deny`, nikdy okno (viz níže) Od 0.19.0 okno jen když je Marek u práce (poslední zpráva do 10 min), jinak hned `deny`. |
-| `stop-guard.py` | `Stop` | po odpovědi upozorní na „hotovo“ bez příkazu/testu a na `git commit` bez dotčené dokumentace projektu (od 0.10.0; `MAREK_STOP_MODE=block` by blokoval); od 0.12.0 **vždy zablokuje, když je otevřená delegace (subagent, příkaz na pozadí, zadání jiné session) a žádný naplánovaný budík** (modul `dohled.py`, vypínač `MAREK_DOHLED=off`) |
-| `dohled-start.py` | `SessionStart` | od 0.12.0: při `resume` a `compact` vypíše otevřené delegace z minula (odvozené z přepisu session), ať je šéf před pokračováním ověří |
+| `pretool-guard.py` | `PreToolUse` | **jediný strážce: okno oprávnění (`ask`) jen na nevratnou ztrátu dat, čtení tajemství a změnu nastavení Claude, ostatní výslovně povolí (`allow`)** (od 0.11.0, viz níže), brána báze a brzda zápisu do báze (od 0.10.0); od 0.12.0 zamítne `Agent` v popředí a dlouhé `SendMessage` jiné session bez štítků `HOTOVO:` a `PŘI CHYBĚ:` (dohled, viz níže; smlouva u `Agent` a brána báze u Claude od 0.20.0 zrušené); od 0.18.0 dohoda o agentech: agent bez modelu nebo s drahým modelem mimo dohodu `deny`, nikdy okno (viz níže) Od 0.19.0 okno jen když je Marek u práce (poslední zpráva do 10 min), jinak hned `deny`. |
+| `stop-guard.py` | `Stop` | po odpovědi upozorní na „hotovo“ bez příkazu/testu a na `git commit` bez dotčené dokumentace projektu (od 0.10.0; `MAREK_STOP_MODE=block` by blokoval); od 0.12.0 **vždy zablokuje, když je otevřená delegace a žádný naplánovaný budík**; od 0.20.0 jen u zadání jiné session (subagenty a příkazy na pozadí hlídá Claude Code) (modul `dohled.py`, vypínač `MAREK_DOHLED=off`) |
+| `dohled-start.py` | `SessionStart` | od 0.12.0: při `resume` a `compact` vypíše otevřené delegace z minula (odvozené z přepisu session), ať je šéf před pokračováním ověří; od 0.20.0 při `resume` u zadání jiné session připomene nový budík (restart staré zrušil) |
 | `ack-guard.py` | `UserPromptSubmit` | od 0.7.0: pozná zprávu od jiného agenta a agentovi vloží pokyn odpovědět odesílateli `[ACK] Přijato HH:MM`; nepotvrzuje potvrzení (bez smyčky); formát příchozí zprávy je zatím předpoklad (viz níže) |
 | `statusline-start.py` | `SessionStart` | od 0.9.0: nainstaluje stavovou řádku (`statusline/statusline.py`) do `~/.claude/marek-statusline/` a doplní `statusLine` do `~/.claude/settings.json` (pravidla viz „Stavová řádka“); nic nevypisuje, vždy `exit 0`; `MAREK_STATUSLINE=0` ho vypne |
 
@@ -176,9 +176,9 @@ Zahazování `AskUserQuestion` podle textu otázky a blok otázky na konci tahu 
 zamítla 22 z 35 skutečných otázek, i schválení kopírování dat, které si Marek vyhradil. Kdy se ptát, určuje `pravidla.txt`.
 
 Brána báze (od 0.20.0 jen u Codexu, viz [Od 0.20.0](#od-0200-méně-předepsaného-postupu-podle-anthropicu-rozhodnutí-marka-11-12-2026)):
-dokud session nezavolala `pravidla`, hook zamítne nástroje kromě `ToolSearch`, `AskUserQuestion`,
-`ReadNotifications` a nástrojů báze; po 2 zamítnutích propustí (konektor nemusí být dostupný). Subagenty nehlídá.
-Stav je v `$XDG_RUNTIME_DIR/marek-hooks/<session_id>.baze`.
+dokud session nezavolala `pravidla`, hook zamítne nástroje kromě nástrojů báze a výjimek v `CODEX_BRAIN_FREE`
+(`tool_search`, `request_user_input`, nástroje zdrojů MCP); po 2 zamítnutích propustí (konektor nemusí být dostupný).
+Subagenty nehlídá. Stav je v `$XDG_RUNTIME_DIR/marek-hooks-codex-<uid>/<session_id>.baze`.
 
 Tajné cesty specifické pro stroj (např. soubory s tokeny) **nejsou v repu** (repo je veřejné). Jsou v lokálním souboru
 `~/.config/marek-hooks/tajne.txt`: jeden regulární výraz na řádek, `#` komentář. Chybí-li soubor, platí jen obecné vzory.
@@ -442,11 +442,15 @@ harness dělá za ně; pojistky hranic a schválení zůstávají. Marek schvál
   Brzda zápisu do báze zůstává u obou.
 - **Subagent bez smlouvy.** `Agent` už nemusí mít `HOTOVO:` a `PŘI CHYBĚ:`. `run_in_background: false` dál `deny` a
   chybějící parametr se dál doplní na `true`. Zadání jiné session (`SendMessage` nad 300 znaků) štítky mít musí dál: z nich
-  dohled vede knihu otevřených zadání. Codex (`spawn_agent`) beze změny.
+  dohled vede knihu otevřených zadání; zpráva vlastnímu subagentovi (`recipient_kind` `agent` nebo ID `a` + 16 hex) je
+  nepotřebuje. Kratší zadání (do 300 znaků) hook nekontroluje a bez `HOTOVO:` ho dohled nevidí (tak to bylo i dřív);
+  pravidlo štítky žádá u každého. Codex (`spawn_agent`) beze změny.
 - **Stop blokuje jen zadání jiné session bez budíku.** Subagenty a příkazy na pozadí sleduje Claude Code a po skončení tah
   probudí (popis nástroje `ScheduleWakeup`: „Do NOT schedule a short-interval wakeup to poll for background work you
-  started“). Kniha je (a), (b) eviduje dál, `dohled-start.py` je po restartu ohlásí (restart je ukončí, to model sám nepozná);
-  pokyn zakládat budík z jeho hlášení zmizel.
+  started“). Kniha je (a), (b) eviduje dál, `dohled-start.py` je po restartu ohlásí (restart je ukončí, to model sám nepozná).
+  Budík `dohled-start.py` připomene jen u zadání jiné session po `resume`: restart staré budíky zrušil, ale v přepisu dál
+  vypadají aktivní, takže by Stop mlčel. Kniha nově čte všechna souběžná volání v jedné zprávě (dřív jen první nástroj,
+  např. `Agent` a `SendMessage` v jedné zprávě evidovala jen agenta; našla křížová kontrola).
 - **`pravidla.txt`, „Kdo deleguje, ten hlídá“:** zadání podřízenému = cíl, podle čeho pozná hotovo, co smí při chybě;
   zmizely ODHAD, SIGNÁL, povinné pozadí, budík u každé delegace a kontrola výstupního souboru přes `stat`. Budík zůstává
   pro práci, o které Claude Code neví (zadání jiné session, proces na jiném stroji).
