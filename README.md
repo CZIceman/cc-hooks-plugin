@@ -447,13 +447,16 @@ nakopírovaný `humanizer-cs` a OpenCode neměl žádná pravidla.
 - Do claude.ai (Claude Code přes účet, chat, Cowork) se nahrávají ručně, účet nemá rozhraní pro nahrání z příkazové
   řádky: `bash skilly/zabal.sh` zabalí zipy `<jméno>-<datum>.zip` do `~/Archiv/skilly-k-nahrani/` (bez `agents/`,
   existující zip nepřepíše), Marek je nahraje v Customize → Skills.
-- OpenCode bere skilly z `~/.claude/skills` (tedy z účtu). `kosik-nakup` má v `opencode.jsonc` zakázaný
-  (`"permission": { "skill": { "kosik-nakup": "deny" } }`; `opencode debug config` ho 11. 12. 2026 načetl jako
-  `permissions: skill kosik-nakup deny`, skrytí před modelem bez běhu modelu neověřeno).
+- OpenCode bere vlastní skilly přímo z klonu repa: v `~/.config/opencode/opencode.jsonc`
+  `"skills": { "paths": ["/home/marek/cc-hooks-plugin/skilly"] }`. Skilly nahrané do účtu claude.ai se od
+  11. 12. 2026 rozvážejí jako pluginy do `~/.claude/plugins/synced/…`, kam OpenCode nehledá (z účtu vidí jen
+  skilly Anthropicu v `~/.claude/skills/synced/`). `kosik-nakup` leží v `skilly-claude/`, do OpenCode se nedostane.
+  Ověřeno 11. 12. 2026 výpisem `GET /api/skill` z `opencode serve`: handoff, humanizer-cs, optimize-task,
+  uklid-docs a vytah s cestou do repa, kosik-nakup chybí.
 - Přechod ze staré ruční instalace: `~/.agents/skills/humanizer-cs` odstranit (přesunout do `~/Archiv`), jinak ho
   Codex nabízí dvakrát (`humanizer-cs` a `marek-cc-hooks:humanizer-cs`, ověřeno `codex debug prompt-input`).
-- Úprava skillu: změnit v repu, commit, push, zabalit a dát Markovi nahrát. Kopie v `~/.claude/skills/synced/` se neupravují
-  (přepíše je synchronizace účtu).
+- Úprava skillu: změnit v repu, commit, push, zabalit a dát Markovi nahrát. Kopie rozvezené z účtu
+  (`~/.claude/plugins/synced/…/<jméno>~gN/`) se neupravují, přepíše je synchronizace účtu.
 
 **Pravidla pro OpenCode:** `codex/AGENTS.md` je napsaný obecně pro agenty mimo Claude (Codex i OpenCode). OpenCode
 ho stahuje při startu z GitHubu, v `~/.config/opencode/opencode.jsonc`:
