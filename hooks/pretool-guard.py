@@ -863,6 +863,25 @@ def keeps_target(head, args):
     return n
 
 
+def numbered_backup(head, args):
+    """`cp`/`mv`/`install` s výslovným `--backup=numbered` (nebo `t`) starý cíl uchová jako `soubor.~N~`: přepis jde
+    vrátit, okno není třeba (fedoraNTB 11. 12. 2026). Výslovný způsob platí i při VERSION_CONTROL=off (ověřeno na GNU
+    coreutils 9.10), samotné -b ne, a `simple`/`never` přepíše starší zálohu `soubor~`: proto jen numbered/t a žádná jiná
+    volba zálohy (ani -b ve shluku krátkých voleb)."""
+    if head not in ("cp", "mv", "install"):
+        return False
+    ok = False
+    for a in args:
+        if a.startswith("--backup"):
+            if a in ("--backup=numbered", "--backup=t"):
+                ok = True
+            else:
+                return False
+        elif a.startswith("-") and not a.startswith("--") and "b" in a[1:]:
+            return False
+    return ok
+
+
 WRAP_OPT = {"sudo": {"-u", "-g", "-C", "-D", "-h", "-p", "-r", "-t", "-U"},
             "timeout": {"-s", "-k", "--signal", "--kill-after"},
             "nice": {"-n"}, "ionice": {"-c", "-n"}, "stdbuf": {"-i", "-o", "-e"}, "nohup": set(), "env": {"-u", "-C"},
@@ -1068,7 +1087,7 @@ def check(words, ecwd, remote):
         t_dir = next((args[j + 1] for j, a in enumerate(args) if a in ("-t", "--target-directory") and j + 1 < len(args)), None)
         dst = t_dir or pos[-1]
         srcs = pos if t_dir else pos[:-1]
-        keeps = head != "ln" and keeps_target(head, args)
+        keeps = head != "ln" and (keeps_target(head, args) or numbered_backup(head, args))
         dp = real(dst, ecwd, remote)
         if dp is not None:
             targets = [os.path.join(dp, os.path.basename(x.rstrip("/"))) for x in srcs] \

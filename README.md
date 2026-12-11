@@ -450,6 +450,16 @@ hlavní session v `~/claude` i ve složce v `/tmp` odcitovala konec souboru; sub
 spustil; po `/compact` se načte znovu z disku (nová verze). Codex (`codex exec`, hooky neschválené, tedy Failed)
 odcitoval z `~/.codex/AGENTS.md` odrážku o dočasných souborech i kontrolní větu na konci.
 
+### Od 0.22.4: číslovaná záloha je vratný přepis (fedoraNTB 11. 12. 2026)
+
+Strážce se ptal i na `cp --backup=numbered unit ~/.config/containers/systemd/…` při Markem schváleném nasazení na
+Chytrolinu, ačkoli tutéž volbu sám radí v důvodu zamítnutí. Výjimku pro zálohy zrušila křížová kontrola 0.19.0
+s tím, že `VERSION_CONTROL=off` zálohy vypne; to platí jen pro samotné `-b`. Výslovný způsob `--backup=numbered`
+zálohuje i při `VERSION_CONTROL=off` (ověřeno na GNU coreutils 9.10: vznikl `c.~1~`). Proto `cp`/`mv`/`install`
+s `--backup=numbered` nebo `--backup=t` přepisují bez okna (stará verze zůstane jako `soubor.~N~`). Okno zůstává
+u `-b` (i ve shluku jako `-ab`), u `--backup=simple`/`never` (přepíše starší zálohu `soubor~`), u `--backup=none`/`off`
+a když je vedle číslované zálohy jiná volba zálohy.
+
 ### Od 0.22.1: Markova pravidla z paměti Claude v pravidlech pluginu (Marek 11. 12. 2026)
 
 Paměť Claude Code (`~/.claude/projects/<projekt>/memory/`) se načítá jen jako jednořádkový index, plné znění si model
@@ -602,8 +612,8 @@ na pozadí“, hranice „automaticky podle 10 minut“.
 - **Když to nejde určit:** přepis chybí nebo nejde číst = okno jako dřív. Přepis bez Markovy zprávy = bez obsluhy.
 - **Přepis beze ztráty se neptá vůbec:** `cp`/`mv` s `-n` nebo `--no-clobber`, když jsou všechny ostatní volby jen
   z krátkého seznamu bez hodnoty (`-v`, u `cp` i `-a -r -R -p`) a cíl je určený. Cokoli jiného (`-i`, `-f`, `-u`, `--update`,
-  `-S`, `-t`, `--`, neznámá proměnná v cíli) rozhodne běžná kontrola. Zálohy (`-b`, `--backup`) výjimku nedávají:
-  `VERSION_CONTROL=off` je vypne. Zápis do nastavení Claude a klíčů se ptá dál i s `-n`.
+  `-S`, `-t`, `--`, neznámá proměnná v cíli) rozhodne běžná kontrola. Samotné `-b` výjimku nedává
+  (`VERSION_CONTROL=off` ho vypne); výslovné `--backup=numbered` (nebo `=t`) u `cp`/`mv`/`install` ano, viz 0.22.4. Zápis do nastavení Claude a klíčů se ptá dál i s `-n`.
 - **Codex:** beze změny (okno tam hook nikdy neotvíral, `ask` je `deny`); přepis beze ztráty platí i pro něj.
 
 **Přehrání na 237 oknech z 20 session notebooku (do 10. 12. 2026):** 12 oken čekalo déle než 10 minut; 4 z nich by
