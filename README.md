@@ -15,7 +15,7 @@ a `~/.claude/CLAUDE.md` se přes účet nesynchronizuje, proto jdou pravidla hoo
 | Hook | Událost | Co dělá |
 |---|---|---|
 | `baze-start.sh` | `SessionStart` | připomene bázi: než se začne cokoli řešit, nejdřív `pravidla` a `hledej` (levné, možná jsme to už řešili nebo víme, co nefunguje); výsledek nejdřív předložit Markovi, do báze zapisovat až po jeho reakci, jednou za téma (od 0.10.0) |
-| `pravidla-start.sh` | `SessionStart` | vloží do kontextu obsah `pravidla.txt` (komunikace česky, dokumentace průběžně, nevymýšlej si, hotovo až po ověření, nejdřív výsledek a pak zápis do báze, samostatná práce bez zbytečných dotazů, git, utrácení a volby, citlivé údaje, dílna); běží při startu, obnově i po zhuštění kontextu (bez matcheru); od 0.13.0 po zhuštění (`source` `compact`) přidá připomínku: přečíst stavový soubor, ověřit delegace a budíky, pokračovat bez dotazů |
+| `pravidla-start.sh` | `SessionStart` | vloží do kontextu obsah `pravidla.txt` (komunikace česky, dokumentace průběžně, nevymýšlej si, hotovo až po ověření, nejdřív výsledek a pak zápis do báze, samostatná práce a co čeká na Markovo „ano“ (od 0.20.1), git, utrácení a volby, citlivé údaje, dílna); běží při startu, obnově i po zhuštění kontextu (bez matcheru); od 0.13.0 po zhuštění (`source` `compact`) přidá připomínku: přečíst stavový soubor, ověřit delegace a budíky, pokračovat bez dotazů |
 | `baze-precompact.sh` | `PreCompact` | od 0.13.0 **instrukce pro shrnutí** (stdout PreCompact čte model, který píše shrnutí): zadání Marka doslova, jeho rozhodnutí, hotovo/zbývá/další krok, běžící delegace a budíky s ID, cesta ke stavovému souboru, slepé uličky, co čeká na zápis do báze. Neblokuje (viz „Od 0.13.0“) |
 | `pretool-guard.py` | `PreToolUse` | **jediný strážce: okno oprávnění (`ask`) jen na nevratnou ztrátu dat, čtení tajemství a změnu nastavení Claude, ostatní výslovně povolí (`allow`)** (od 0.11.0, viz níže), brána báze a brzda zápisu do báze (od 0.10.0); od 0.12.0 zamítne `Agent` v popředí a dlouhé `SendMessage` jiné session bez štítků `HOTOVO:` a `PŘI CHYBĚ:` (dohled, viz níže; smlouva u `Agent` a brána báze u Claude od 0.20.0 zrušené); od 0.18.0 dohoda o agentech: agent bez modelu nebo s drahým modelem mimo dohodu `deny`, nikdy okno (viz níže) Od 0.19.0 okno jen když je Marek u práce (poslední zpráva do 10 min), jinak hned `deny`. |
 | `stop-guard.py` | `Stop` | po odpovědi upozorní na „hotovo“ bez příkazu/testu a na `git commit` bez dotčené dokumentace projektu (od 0.10.0; `MAREK_STOP_MODE=block` by blokoval); od 0.12.0 **vždy zablokuje, když je otevřená delegace a žádný naplánovaný budík**; od 0.20.0 jen u zadání jiné session (subagenty a příkazy na pozadí hlídá Claude Code) (modul `dohled.py`, vypínač `MAREK_DOHLED=off`) |
@@ -428,6 +428,16 @@ Vzor (JSON nemá komentáře; vysvětlivky jsou pod ním):
 - Ochrana chráněných cest (starší obecná mezera, týká se i `settings.json`): zápis přes `dd of=`, `curl -o`, `wget -O`,
   `rsync`, `scp`, `tar -C`, `unzip -d`, `awk -i inplace`, `sponge`, `ed`/`ex`/`vim -es`, `git -C … checkout`, nástroj
   `MultiEdit` a souborové nástroje MCP.
+
+### Od 0.20.1: jeden seznam toho, co čeká na Markovo „ano“ (rozhodnutí Marka, 11. 12. 2026)
+
+`pravidla.txt` říkalo „nasazení … na ně se neptej“, paměť na notebooku „každé nasazení až po ano, i obecně“; model si
+musel pokaždé domýšlet, které platí (nález 14 auditu v `~/claude/unhobbling-audit/`). Sekce „Samostatná práce“ je nově
+„Samostatná práce a schválení“: schválené dokončit sám (technické detaily, kód, testy, commit, push); na „ano“ čeká jen
+šest druhů akcí (nasazení a zásah do běžícího systému nebo zařízení, změna techniky proti plánu, odstranění nebo přesun
+existujícího, výroba a generování, zápis výsledku měření, útrata); výslovně, co „ano“ není (otázka, nápad, „rozhodni“,
+„navrhni“). Obsah pravidel Marek zná z paměti (listopad až prosinec 2026), mění se jen to, že je na jednom místě a pro
+všechny stroje. `codex/AGENTS.md` má zatím staré znění.
 
 ### Od 0.20.0: méně předepsaného postupu podle Anthropicu (rozhodnutí Marka, 11. 12. 2026)
 
