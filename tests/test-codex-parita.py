@@ -130,12 +130,21 @@ class CodexHooks(unittest.TestCase):
         local = self.root / ".config/marek-hooks"
         local.mkdir(parents=True)
         (local / "codex-mistni.md").write_text("Místní doplněk testu\n")
-        rules = self.hook("pravidla-start.sh", source="startup")
-        self.assertTrue(rules.startswith("# Pravidla pro Codex"))
-        self.assertNotIn("<!--", rules)
-        self.assertTrue(rules.endswith("Místní doplněk testu\n"))
-        self.assertNotIn("HANDOFF.md v projektu, je-li", rules)
-        self.assertIn("[Po zhuštění kontextu]", self.hook("pravidla-start.sh", source="compact"))
+        # Od 0.22.0 pravidla do ~/.codex/AGENTS.md (Codex ho načte celý i bez schválených hooků), ne na výstup.
+        self.assertEqual(self.hook("pravidla-start.sh", source="startup"), "")
+        rules = (self.codex / "AGENTS.md").read_text()
+        head, body = rules.split("\n\n", 1)
+        self.assertTrue(head.startswith("<!-- Spravuje plugin marek-cc-hooks"))
+        self.assertTrue(body.startswith("# Pravidla pro Codex"))
+        self.assertNotIn("<!--", body)
+        self.assertTrue(body.endswith("Místní doplněk testu\n"))
+        self.uklid()  # úklid starých instalací nový soubor nesmaže
+        self.assertTrue((self.codex / "AGENTS.md").exists())
+        self.assertEqual(self.hook("pravidla-start.sh", source="compact").count("[Po zhuštění kontextu]"), 1)
+        (self.codex / "AGENTS.md").write_text("# můj ruční soubor\n")
+        fallback = self.hook("pravidla-start.sh", source="startup")
+        self.assertTrue(fallback.startswith("# Pravidla pro Codex"))
+        self.assertEqual((self.codex / "AGENTS.md").read_text(), "# můj ruční soubor\n")
 
     def test_brana_a_vypadek_konektoru(self):
         self.rules({"content": [], "isError": True})

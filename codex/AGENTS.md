@@ -1,4 +1,4 @@
-<!-- Pravidla pro agenty mimo Claude (Codex, OpenCode) z pluginu marek-cc-hooks (repo CZIceman/cc-hooks-plugin). Codex: vkládá je hook SessionStart nativního pluginu (hooks/pravidla-start.sh), místní doplněk stroje ~/.config/marek-hooks/codex-mistni.md se připojí na konec. OpenCode: od 0.21.0 si je stahuje z GitHubu (klíč "instructions" v ~/.config/opencode/opencode.jsonc). -->
+<!-- Pravidla pro agenty mimo Claude (Codex, OpenCode) z pluginu marek-cc-hooks (repo CZIceman/cc-hooks-plugin). Codex: od 0.22.0 je hook SessionStart (hooks/pravidla-start.sh, v Codexu i v Claude Code na stejném stroji) zapisuje do ~/.codex/AGENTS.md, který Codex načte celý i bez schválených hooků; místní doplněk stroje ~/.config/marek-hooks/codex-mistni.md se připojí na konec. OpenCode: od 0.21.0 si je stahuje z GitHubu (klíč "instructions" v ~/.config/opencode/opencode.jsonc). -->
 # Pravidla pro Codex a OpenCode (všechny projekty)
 
 ## Role

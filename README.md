@@ -15,7 +15,7 @@ a `~/.claude/CLAUDE.md` se přes účet nesynchronizuje, proto jdou pravidla hoo
 | Hook | Událost | Co dělá |
 |---|---|---|
 | `baze-start.sh` | `SessionStart` | připomene bázi: než se začne cokoli řešit, nejdřív `pravidla` a `hledej` (levné, možná jsme to už řešili nebo víme, co nefunguje); výsledek nejdřív předložit Markovi, do báze zapisovat až po jeho reakci, jednou za téma (od 0.10.0) |
-| `pravidla-start.sh` | `SessionStart` | vloží do kontextu obsah `pravidla.txt` (komunikace česky, dokumentace průběžně, nevymýšlej si, hotovo až po ověření, nejdřív výsledek a pak zápis do báze, samostatná práce a co čeká na Markovo „ano“ (od 0.20.1), git, utrácení a volby, citlivé údaje, dílna); běží při startu, obnově i po zhuštění kontextu (bez matcheru); od 0.13.0 po zhuštění (`source` `compact`) přidá připomínku: přečíst stavový soubor, ověřit delegace a budíky, pokračovat bez dotazů |
+| `pravidla-start.sh` | `SessionStart` | od 0.22.0 zapíše `pravidla.txt` do `~/.claude/rules/marek-cc-hooks.md` (Claude Code ho načte celý, i subagentům a po zhuštění) a `codex/AGENTS.md` do `~/.codex/AGENTS.md`, je-li Codex; dřív vkládal do kontextu obsah `pravidla.txt` (komunikace česky, dokumentace průběžně, nevymýšlej si, hotovo až po ověření, nejdřív výsledek a pak zápis do báze, samostatná práce a co čeká na Markovo „ano“ (od 0.20.1), git, utrácení a volby, citlivé údaje, dílna); běží při startu, obnově i po zhuštění kontextu (bez matcheru); od 0.13.0 po zhuštění (`source` `compact`) přidá připomínku: přečíst stavový soubor, ověřit delegace a budíky, pokračovat bez dotazů |
 | `baze-precompact.sh` | `PreCompact` | od 0.13.0 **instrukce pro shrnutí** (stdout PreCompact čte model, který píše shrnutí): zadání Marka doslova, jeho rozhodnutí, hotovo/zbývá/další krok, běžící delegace a budíky s ID, cesta ke stavovému souboru, slepé uličky, co čeká na zápis do báze. Neblokuje (viz „Od 0.13.0“) |
 | `pretool-guard.py` | `PreToolUse` | **jediný strážce: okno oprávnění (`ask`) jen na nevratnou ztrátu dat, čtení tajemství a změnu nastavení Claude, ostatní výslovně povolí (`allow`)** (od 0.11.0, viz níže), brána báze a brzda zápisu do báze (od 0.10.0); od 0.12.0 zamítne `Agent` v popředí a dlouhé `SendMessage` jiné session bez štítků `HOTOVO:` a `PŘI CHYBĚ:` (dohled, viz níže; smlouva u `Agent` a brána báze u Claude od 0.20.0 zrušené); od 0.18.0 dohoda o agentech: agent bez modelu nebo s drahým modelem mimo dohodu `deny`, nikdy okno (viz níže) Od 0.19.0 okno jen když je Marek u práce (poslední zpráva do 10 min), jinak hned `deny`. |
 | `stop-guard.py` | `Stop` | po odpovědi upozorní na „hotovo“ bez příkazu/testu a na `git commit` bez dotčené dokumentace projektu (od 0.10.0; `MAREK_STOP_MODE=block` by blokoval); od 0.12.0 **vždy zablokuje, když je otevřená delegace a žádný naplánovaný budík**; od 0.20.0 jen u zadání jiné session (subagenty a příkazy na pozadí hlídá Claude Code) (modul `dohled.py`, vypínač `MAREK_DOHLED=off`) |
@@ -429,6 +429,27 @@ Vzor (JSON nemá komentáře; vysvětlivky jsou pod ním):
   `rsync`, `scp`, `tar -C`, `unzip -d`, `awk -i inplace`, `sponge`, `ed`/`ex`/`vim -es`, `git -C … checkout`, nástroj
   `MultiEdit` a souborové nástroje MCP.
 
+### Od 0.22.0: pravidla se načítají celá, i subagentům a v Codexu (Marek 11. 12. 2026)
+
+**Proč:** Marek: „paměť ti prostě se nedíváš, zapomínáš“ – pravidla se opakovaně nedodržovala. Příčina ověřená 11. 12. 2026:
+- Claude Code z hooku vloží nejvýš 10 000 znaků; delší výstup uloží do souboru a session dostane jen 2 kB náhledu
+  („Output too large (15.2KB) … Preview (first 2KB)“). `pravidla.txt` mělo 15 700 znaků, takže každá session znala jen
+  Komunikaci, Dokumentaci a začátek „Nevymýšlej si“; schvalování, delegování ani úklid do `/tmp` neviděla.
+- Subagent výstup SessionStart nedostane (dokumentace sub-agents, „What loads at startup“), paměť taky ne.
+- Codex výstup hooku zkrátil („truncated output (original token count: 2977)“, prostředek chyběl) a po každé
+  aktualizaci pluginu hooky nespustil, dokud je někdo neschválí („SessionStart Failed“ v `codex exec`).
+
+**Řešení:** `pravidla-start.sh` pravidla nevypisuje, ale zapíše do souboru, který aplikace načte sama a celý:
+`~/.claude/rules/marek-cc-hooks.md` (pravidla bez `paths` se načítají při každém startu v každém projektu) a
+`~/.codex/AGENTS.md`. Soubor nese značku „Spravuje plugin marek-cc-hooks“; cizí soubor bez značky se nepřepíše a hook
+pak pošle pravidla postaru na výstup. Na výstupu zůstává jen připomínka po zhuštění.
+
+**Ověřeno 11. 12. 2026** (`claude -p --model haiku` bez nástrojů, kontrolní věta na konci souboru):
+hlavní session v `~/claude` i ve složce v `/tmp` odcitovala konec souboru; subagent taky (v jeho přepisu příloha
+`instructions` s celým souborem, 15 750 znaků); soubor přepsaný hookem SessionStart vidí už ta session, kterou hook
+spustil; po `/compact` se načte znovu z disku (nová verze). Codex (`codex exec`, hooky neschválené, tedy Failed)
+odcitoval z `~/.codex/AGENTS.md` odrážku o dočasných souborech i kontrolní větu na konci.
+
 ### Od 0.21.1: dočasné soubory jen ve scratchpadu nebo v /tmp (Marek 11. 12. 2026)
 
 Subagent si na Chytrolinu založil pracovní složku `~/stt-pilot-scratch` a při úklidu musel Marek potvrzovat okno
@@ -637,9 +658,11 @@ Pak nová relace Codexu: schválit hooky pluginu (okno „Hooks need review“ �
 neschválené hooky neběží. Další verze stáhne Codex sám při startu; změněné hooky chtějí nové schválení.
 Ruční aktualizace: `codex plugin marketplace upgrade marek-hooks`. Báze Second Brain se v Codexu připojuje zvlášť (viz výše).
 
-**Pravidla** vkládá hook `pravidla-start.sh` při každém startu: `codex/AGENTS.md` (bez řádku s komentářem) + místní
-doplněk `~/.config/marek-hooks/codex-mistni.md`. Do `~/.codex/AGENTS.md` se nic nezapisuje; vlastní ruční pokyny
-v něm zůstanou a Codex je načte vedle pravidel pluginu.
+**Pravidla** (od 0.22.0) zapisuje hook `pravidla-start.sh` do `~/.codex/AGENTS.md`: `codex/AGENTS.md` (bez řádku
+s komentářem) + místní doplněk `~/.config/marek-hooks/codex-mistni.md`, se značkou „Spravuje plugin marek-cc-hooks“.
+Zapisuje ho hook Codexu i hook Claude Code na stejném stroji, takže pravidla jsou aktuální, i když hooky Codexu čekají
+na schválení. Ruční `~/.codex/AGENTS.md` (bez značky) se nepřepíše; hook pak pošle pravidla postaru jako výstup.
+Do 0.21.1 je hook vkládal jako výstup: Codex ho zkrátil (prostředek chyběl) a bez schválení hooků nedostal nic.
 
 **Úklid staré instalace (`hooks/codex-uklid.py`, SessionStart):** z `~/.codex/hooks.json` odebere jen naše záznamy
 `env MAREK_HOOK_KLIENT=codex … <CODEX_HOME>/marek-hooks/…` (cizí zůstanou), smaže `~/.codex/AGENTS.md` se značkou
@@ -770,7 +793,7 @@ pravidly dané relace.
 
 - Nativní plugin Codexu (`.codex-plugin/plugin.json`, `hooks/codex-hooks.json`), aktualizace z GitHubu sama.
 - `hooks/codex-start.py` a `tests/test-codex-start.py` odebrány, Claude plugin do `~/.codex` nesahá; nový `hooks/codex-uklid.py`.
-- Pravidla Codexu vkládá `pravidla-start.sh`; `baze-start.sh` v Codexu bez úvodní `[`.
+- Pravidla Codexu vkládá `pravidla-start.sh` (od 0.22.0 je zapisuje do `~/.codex/AGENTS.md`); `baze-start.sh` v Codexu bez úvodní `[`.
 
 Před nasazením projdi stávající testy v `tests/` a `python3 tests/test-codex-parita.py`.
 Pro izolované živé ověření důvěry použij `codex exec --dangerously-bypass-hook-trust … < /dev/null`

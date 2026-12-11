@@ -200,17 +200,37 @@ check("resume s MAREK_DOHLED=off nevypíše nic", subprocess.run([sys.executable
 check("resume: rozbitý vstup -> nic, rc 0", (lambda r: (r.returncode, r.stdout))(subprocess.run([sys.executable, os.path.join(D, "dohled-start.py")],
       input="{špatně", capture_output=True, text=True)), (0, ""))
 # ---------- 0.13.0: navázání po zhuštění kontextu (pravidla-start.sh, baze-precompact.sh) ----------
-def sh(name, payload):
-    return subprocess.run(["bash", os.path.join(D, name)], input=payload, capture_output=True, text=True)
-r = sh("pravidla-start.sh", json.dumps({"source": "compact", "hook_event_name": "SessionStart"}))
-check("pravidla-start: compact -> pravidla + připomínka navázání", (r.returncode, "## Dlouhá práce a zhuštění kontextu" in r.stdout,
-      "[Po zhuštění kontextu]" in r.stdout), (0, True, True))
-for src in ("startup", "resume", "clear"):
-    r = sh("pravidla-start.sh", json.dumps({"source": src}))
-    check("pravidla-start: %s -> pravidla bez připomínky" % src, (r.returncode, "## Komunikace" in r.stdout,
-          "[Po zhuštění kontextu]" in r.stdout), (0, True, False))
-r = sh("pravidla-start.sh", "")
-check("pravidla-start: prázdný vstup -> pravidla, rc 0", (r.returncode, "## Komunikace" in r.stdout), (0, True))
+def sh(name, payload, home=None):
+    env = dict(os.environ)
+    if home:
+        env.update(HOME=home, CODEX_HOME=os.path.join(home, ".codex"))
+        env.pop("CLAUDE_CONFIG_DIR", None)
+    return subprocess.run(["bash", os.path.join(D, name)], input=payload, capture_output=True, text=True, env=env)
+# Od 0.22.0 pravidla nejdou na výstup, ale do ~/.claude/rules/marek-cc-hooks.md (výstup hooku nad 10 000 znaků
+# Claude Code zkrátí na 2 kB náhledu); na výstupu zůstává jen připomínka po zhuštění.
+import tempfile as _tf
+with _tf.TemporaryDirectory(prefix="test-pravidla-") as h:
+    rules = os.path.join(h, ".claude", "rules", "marek-cc-hooks.md")
+    agents = os.path.join(h, ".codex", "AGENTS.md")
+    r = sh("pravidla-start.sh", json.dumps({"source": "compact", "hook_event_name": "SessionStart"}), h)
+    obsah = open(rules).read() if os.path.exists(rules) else ""
+    check("pravidla-start: compact -> pravidla v souboru, na výstupu jen připomínka", (r.returncode, "## Dlouhá práce a zhuštění kontextu" in obsah,
+          obsah.startswith("<!-- Spravuje plugin marek-cc-hooks"), "## Komunikace" in r.stdout, "[Po zhuštění kontextu]" in r.stdout), (0, True, True, False, True))
+    check("pravidla-start: soubor = značka + celé pravidla.txt", obsah.split("\n", 2)[2] == open(os.path.join(D, "pravidla.txt")).read(), True)
+    check("pravidla-start: bez ~/.codex se pro Codex nic nezakládá", os.path.exists(agents), False)
+    for src in ("startup", "resume", "clear"):
+        r = sh("pravidla-start.sh", json.dumps({"source": src}), h)
+        check("pravidla-start: %s -> bez výstupu" % src, (r.returncode, r.stdout), (0, ""))
+    r = sh("pravidla-start.sh", "", h)
+    check("pravidla-start: prázdný vstup -> rc 0, soubor je", (r.returncode, os.path.exists(rules)), (0, True))
+    os.makedirs(os.path.join(h, ".codex"))
+    r = sh("pravidla-start.sh", json.dumps({"source": "startup"}), h)
+    a = open(agents).read() if os.path.exists(agents) else ""
+    check("pravidla-start: Claude Code zapíše i pravidla Codexu, je-li ~/.codex", (r.returncode, a.startswith("<!-- Spravuje plugin"), "# Pravidla pro Codex" in a), (0, True, True))
+    open(rules, "w").write("# můj vlastní soubor\n")
+    r = sh("pravidla-start.sh", json.dumps({"source": "startup"}), h)
+    check("pravidla-start: cizí soubor nepřepíše, pravidla pošle postaru na výstup", (open(rules).read(), "## Komunikace" in r.stdout), ("# můj vlastní soubor\n", True))
+    check("pravidla-start: po sobě nenechá dočasné soubory", [f for f in os.listdir(os.path.dirname(rules)) if f.startswith(".marek")], [])
 r = sh("baze-precompact.sh", json.dumps({"trigger": "auto"}))
 check("precompact: instrukce pro shrnutí, bez pokynu zapisovat do báze", (r.returncode, "Markovo zadání doslova" in r.stdout,
       "budíky" in r.stdout, "čeká na zápis do báze" in r.stdout, "Zapiš teď" in r.stdout, len(r.stdout) < 10000),
