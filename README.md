@@ -441,12 +441,19 @@ profil schválil („to je jasné“).
   OpenCode a Antigravity, pojmenované relace, výběr modelu ze seznamu, postup křížové kontroly, úklid. Claude si ho
   načte, než práci předá (ověřeno čerstvou session Sonnet s `--plugin-dir`: příkaz vzala ze skillu).
 - `pravidla.txt`, sekce „Claude, Codex a ChatGPT“: zůstaly zásady (komu co, kdo rozhoduje, model a effort, kontrola
-  výsledku, kdy křížová kontrola), návody jsou ve skillu. 20 553 → 17 781 znaků. `codex/AGENTS.md` beze změny
+  výsledku, kdy křížová kontrola), návody jsou ve skillu. 20 553 → 17 948 znaků. `codex/AGENTS.md` beze změny
   (návody na delegaci v něm nebyly).
 - Profil claude.ai už není celý `pravidla.txt`: `python3 claude-ai/profil.py | wl-copy` vypíše výtah bez sekcí
   a odrážek, které platí jen pro práci na strojích (delegace, Workflow, HANDOFF, git, dočasné soubory, ssh klíče),
-  a se dvěma bloky na konci (Kód kompletní, Second Brain); 9 040 znaků místo 20 909. Když se vyřazovaná sekce
-  v pravidlech přejmenuje, skript skončí chybou.
+  a vět o shellu a hoocích, se dvěma bloky na konci (Kód kompletní, Second Brain); 9 037 znaků místo 20 909. Každý
+  filtr musí sednout právě jednou, jinak skript skončí chybou.
+- Křížová kontrola Codexem (`gpt-6.3-astra`, high) našla 13 nálezů, všechny ověřené a opravené: Antigravity ve výběru
+  a v dohodě, OpenCode zadává Claude, kontrolu Astrou nenahrazuje jiný model, pojmenované relace jen Codex a OpenCode
+  (Antigravity přes `conversation_id`, úklid `agy conversations clean`), `codex exec --ephemeral` u jednorázového běhu,
+  přesný popis `--dangerously-bypass-hook-trust`, kontrola odpovědi `thread/name/set` (vrací 0 i při chybě),
+  `opencode models`; v profilu pryč sudo, okno hooku, `! …` a odkazy na vyřazené sekce, zůstal zákaz ukládat pravidla
+  do paměti Claude a „Utrácení a volby“, Second Brain s `pravidla` a `pravidla(cast="zapis")`; skript snese mezeru
+  před nadpisem a vyřadí i pokračování odrážky.
 
 ### Od 0.26.0: dílna zrušená (Marek 13. 12. 2026)
 
