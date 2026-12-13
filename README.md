@@ -429,6 +429,14 @@ Vzor (JSON nemá komentáře; vysvětlivky jsou pod ním):
   `rsync`, `scp`, `tar -C`, `unzip -d`, `awk -i inplace`, `sponge`, `ed`/`ex`/`vim -es`, `git -C … checkout`, nástroj
   `MultiEdit` a souborové nástroje MCP.
 
+### Od 0.23.0: skill `media` a pravidlo médií pro Codex a OpenCode (Marek 13. 12. 2026)
+
+**Proč:** Marek chce, aby Claude Code, Codex i OpenCode uměli lokálně stříhat, pracovat se zvukem, renderovat v Blenderu, převádět modely z FreeCADu a generovat přes Studio („codec jak Open Code, tak codec vědět, jak má třeba používat Blender, lokálně“). OpenCode podle Marka nemá volat generátory Studia, „protože sám sebe by si pak vyhodil z paměti“.
+
+- `skilly/media/SKILL.md`: kdy který nástroj, Blender a FreeCAD jako Flatpak bez okna (vlastní `/tmp`, absolutní cesty ke skriptům, Cycles jen procesor, EEVEE na grafice), FreeCAD → Blender skripty z projektu `/home/marek/Projekty/media-nastroje`, MCP server `studio` (výroba až po Markově ano, OpenCode jen předčítání a přepis). Inventura nástrojů a pasti žijí v README toho projektu, skill na ně odkazuje.
+- `codex/AGENTS.md`: nová sekce „Média“ (dvě odrážky).
+- Claude Code skill dostane přes účet claude.ai (`bash skilly/zabal.sh`, Marek nahraje).
+
 ### Od 0.22.0: pravidla se načítají celá, i subagentům a v Codexu (Marek 11. 12. 2026)
 
 **Proč:** Marek: „paměť ti prostě se nedíváš, zapomínáš“ – pravidla se opakovaně nedodržovala. Příčina ověřená 11. 12. 2026:
@@ -496,7 +504,7 @@ zarovnané“). Do 0.20.3 byla jediná verze vlastních skillů kopie v účtu c
 nakopírovaný `humanizer-cs` a OpenCode neměl žádná pravidla.
 
 **Skilly:** jediný zdroj je repo pluginu.
-- `skilly/<jméno>/`: handoff, humanizer-cs, optimize-task, uklid-docs, vytah. Codex je načte s pluginem
+- `skilly/<jméno>/`: handoff, humanizer-cs, media (od 0.23.0), optimize-task, uklid-docs, vytah. Codex je načte s pluginem
   (`.codex-plugin/plugin.json`, pole `"skills": "./skilly/"`, stejně jako plugin `visualize` od OpenAI) na každém
   stroji, kde má plugin. Claude plugin složku `skilly/` nenačítá (načítá jen `skills/`), takže v Claude Code
   nevzniknou dvojice se skilly z účtu.

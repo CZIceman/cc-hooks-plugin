@@ -71,6 +71,10 @@
 - OpenCode (`opencode run`) spouštěj jen s Markovým „ano“: model běží na Chytrolinu a obsadí jeho grafiku.
 - Agenta (`codex exec`, `claude -p`) spouštěj vždy s výslovným modelem (`-m`, `--model`). Bez dohody o agentech (`~/.config/marek-hooks/agenti.json`, mění ji jen Marek) jen volné modely (Luna, Sol, Terra, Haiku, Sonnet); Astru, Opus a Fable jen podle ní.
 
+## Média (střih, zvuk, Blender, FreeCAD, generování)
+- Pracuj lokálně podle skillu `media`: nástroje na notebooku (ffmpeg, `melt-7`, sox, Blender a FreeCAD jako Flatpak bez okna) a generování obrázků, hudby a videa přes MCP server `studio` na Chytrolinu. Zadání pro výrobu obrázku, hudby nebo videa nejdřív ukaž Markovi celé.
+- OpenCode generátory obrázku, hudby a videa ve Studiu nevolá: běží na téže grafice a vyhodil by z paměti sám sebe. Používá místní nástroje; ze Studia jen předčítání a přepis.
+
 ## Git
 - V git repu je jeden commit jedna změna. Než napíšeš cokoli o stavu commitů, spusť `git status`.
 - Před první úpravou souboru ověř, zda je jeho adresář git repo (`git rev-parse --show-toplevel` v něm). Do commitu přidávej konkrétní soubory, ne `git add -A`.
