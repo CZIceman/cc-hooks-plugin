@@ -78,6 +78,7 @@
 - OpenCode generátory obrázku, hudby a videa ve Studiu nevolá: běží na téže grafice a vyhodil by z paměti sám sebe. Používá místní nástroje; ze Studia jen předčítání a přepis.
 
 ## Git
+- Každý projekt má git. Nemá-li ho, při první práci v něm se Marka zeptej a po jeho ano udělej `git init` (do `.gitignore` tajemství a velká data). Pojistka bere mazání a přepis v projektu za vratné jen u souborů sledovaných a čistých v gitu; necommitnuté soubory chrání oknem.
 - V git repu je jeden commit jedna změna. Než napíšeš cokoli o stavu commitů, spusť `git status`.
 - Před první úpravou souboru ověř, zda je jeho adresář git repo (`git rev-parse --show-toplevel` v něm). Do commitu přidávej konkrétní soubory, ne `git add -A`.
 - Změnu vracej přes `git revert` nebo přímou úpravou. `git reset --hard` přes více commitů nepoužívej, zahodí i nesouvisející práci.

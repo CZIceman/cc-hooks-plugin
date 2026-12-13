@@ -430,6 +430,15 @@ Vzor (JSON nemá komentáře; vysvětlivky jsou pod ním):
   `rsync`, `scp`, `tar -C`, `unzip -d`, `awk -i inplace`, `sponge`, `ed`/`ex`/`vim -es`, `git -C … checkout`, nástroj
   `MultiEdit` a souborové nástroje MCP.
 
+### Od 0.25.0: každý projekt má git, projekt sám vratnost nedokládá (Marek 13. 12. 2026)
+
+**Proč:** křížová kontrola Codexem (13. 12. 2026) ukázala, že strážce bral cestu ve složce projektu (`CLAUDE_PROJECT_DIR`, cwd) za vratnou i bez gitu: session spuštěná v `~/claude` by pustila `rm -rf ~/claude/<podprojekt>`. Marek: „git musí být pro každý projekt. Hotovo, tečka. … při první nějaké interakci se mě zeptá ten agent na git. A udělá init.“
+
+- `pretool-guard.py`, `reversible()`: složka projektu už není sama vratná; v projektu platí jen `git_clean` (sledované a čisté v gitu). Mazání nebo přepis necommitnutého souboru v projektu = okno (bez obsluhy, v Codexu a v agy `deny`). Dočasná místa (`/tmp`, scratchpad, `~/.cache`) beze změny.
+- Pravidla (`pravidla.txt`, `codex/AGENTS.md`, sekce Git): každý projekt má git; bez něj se agent při první práci zeptá a po Markově ano udělá `git init`.
+- Testy: pět případů „v projektu“ v `tests/test-hooks.py` čeká nově okno (projekt bez gitu), Codex `deny`.
+- Současně `chatgpt/vlastni-pokyny.md`: pravidlo o výpočtech v rozvolněné podobě (u Marka; cloudové prostředí chatu po jeho ano do konce konverzace); velké pole zkráceno na 1 489 znaků.
+
 ### Od 0.24.0: Antigravity CLI (`agy`) (Marek 13. 12. 2026)
 
 **Proč:** Marek chce používat i Antigravity od Googlu a jeho modely (Gemini 4 Hydrogen, Neon, Carbon; v agy i Claude Opus a Sonnet s kvótou předplatného Google). Bez pluginu agy běžel bez Markových pravidel a bez strážce (`~/.gemini/AGENTS.md` ani `~/.gemini/config/hooks.json` neexistovaly) a v režimu `auto` (výchozí pro `agy -p`, `enableTerminalSandbox` false) pouštěl příkazy bez ptaní. Marek k podmínkám Googlu (používá interakce k vývoji modelů, výjimka jen tarify Team): do Antigravity jen méně důležitá práce, hlavně kódování.

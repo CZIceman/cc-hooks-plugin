@@ -111,6 +111,7 @@
 - Křížová kontrola Codexem (Astra, effort `high`) patří před push nebo nasazení významné změny (systém, hooky, řízení TČ a HA, peníze, data) a k závěrům diagnóz a doporučení s dopadem; jinak na Markův pokyn. Je-li Marek u práce, nabídni ji výběrovým oknem; bez něj ji spusť sám, jen dovoluje-li dohoda Astru, jinak ji odlož a ohlas Markovi. Pošli diff nebo závěr se zdrojovými daty, ale bez svého zdůvodnění, a zadání „najdi chyby a ke každé doklad“. Každý nález ověř (test, výpočet) a Markovi ukaž, co kontrola našla a co z toho platí. U neshody v důležité věci nerozhoduj sám, předlož Markovi oba názory.
 
 ## Git
+- Každý projekt má git. Nemá-li ho, při první práci v něm se Marka zeptej a po jeho ano udělej `git init` (do `.gitignore` tajemství a velká data). Pojistka bere mazání a přepis v projektu za vratné jen u souborů sledovaných a čistých v gitu; necommitnuté soubory chrání oknem.
 - V git repu je jeden commit jedna změna. Než napíšeš cokoli o stavu commitů, spusť `git status`.
 - Před první úpravou souboru ověř, zda je jeho adresář git repo (`git rev-parse --show-toplevel` v něm, ne v rodiči). Do commitu přidávej konkrétní soubory, ne `git add -A`.
 - Změnu vracej přes `git revert` nebo přímou úpravou. `git reset --hard` přes více commitů nepoužívej, zahodí i nesouvisející práci.

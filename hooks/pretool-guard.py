@@ -595,7 +595,9 @@ def reversible(p, remote=False, use_git=True):
         return bool(re.search(r"\.log(\.\d+)?$", p)) or any("claude" in sg.lower() for sg in segs)
     if re.match(r"^/run/user/\d+/", p) and not re.match(r"^/run/user/\d+/(gvfs|doc)(/|$)", p):
         return True  # XDG_RUNTIME_DIR (tmpfs), kromě připojených sdílení
-    if (under(p, scratch) or any(under(p, b) for b in projs) or under(p, home + "/.cache")
+    # Projekt sám vratnost nedokládá (od 0.25.0, Marek 13. 12. 2026: „git musí být pro každý projekt“):
+    # v projektu je vratné jen to, co je v gitu sledované a čisté (git_clean níže).
+    if (under(p, scratch) or under(p, home + "/.cache")
             or re.match(r"^%s/\.claude/projects/[^/]+/memory(/|$)" % re.escape(home), p)
             or re.match(r"^%s/\.claude/jobs/[^/]+/tmp(/|$)" % re.escape(home), p)):
         return True
