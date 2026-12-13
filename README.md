@@ -436,6 +436,8 @@ Vzor (JSON nemá komentáře; vysvětlivky jsou pod ním):
 - `skilly/media/SKILL.md`: kdy který nástroj, Blender a FreeCAD jako Flatpak bez okna (vlastní `/tmp`, absolutní cesty ke skriptům, Cycles jen procesor, EEVEE na grafice), FreeCAD → Blender skripty z projektu `/home/marek/Projekty/media-nastroje`, MCP server `studio` (výroba až po Markově ano, OpenCode jen předčítání a přepis). Inventura nástrojů a pasti žijí v README toho projektu, skill na ně odkazuje.
 - `codex/AGENTS.md`: nová sekce „Média“ (dvě odrážky).
 - Claude Code skill dostane přes účet claude.ai (`bash skilly/zabal.sh`, Marek nahraje).
+- Ověřeno 13. 12. 2026: Codex (gpt-6.2-sol) i OpenCode (qwen4-35b-a3b na Chytrolinu) podle skillu sami vyrenderovali scénu v Blenderu EEVEE (Codex 60 s celkem, OpenCode 127 s), oba použili `--filesystem` a absolutní cestu ke skriptu.
+- 0.23.1: výchozí render EEVEE (Marek: „to je obrovský rozdíl … časový. A kvalita … stejná“), studiové pozadí.
 
 ### Od 0.22.0: pravidla se načítají celá, i subagentům a v Codexu (Marek 11. 12. 2026)
 

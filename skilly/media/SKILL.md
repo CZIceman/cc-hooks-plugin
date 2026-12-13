@@ -36,9 +36,9 @@ flatpak run --filesystem=/tmp/<úloha> --command=blender org.blender.Blender -b 
   --python /cesta/skript.py -- <argumenty skriptu>
 ```
 
-Hotový skript na render sítí OBJ (kamera se nastaví sama na celý model, lak, HDRI, AgX):
-`/home/marek/Projekty/media-nastroje/skripty/blender-render.py -- <složka s .obj> <výstup.png> [motor=eevee|cycles] [vzorky=128] [sirka=1600] [vyska=900] [hdri=studio] [pozadi=hdri|pruhledne]`.
-Naměřeno 13. 12. 2026 na křídle (1,7 mil. trojúhelníků, 1600×900): EEVEE 64 vzorků 4,2 s, Cycles na procesoru 128 vzorků 203 s. Nejdřív EEVEE na náhled, Cycles na výsledek, je-li čas.
+Hotový skript na render sítí OBJ (záběr se nastaví sám na celý model, lak, studiové pozadí se stínem, AgX):
+`/home/marek/Projekty/media-nastroje/skripty/blender-render.py -- <složka s .obj> <výstup.png> [motor=eevee|cycles] [pozadi=studio|hdri|pruhledne] [vzorky=64] [sirka=1600] [vyska=900] [hdri=studio]`.
+**Výchozí je EEVEE na grafice.** Naměřeno 13. 12. 2026 na křídle (1,7 mil. trojúhelníků, 1600×900): EEVEE 64 vzorků 4–7 s, Cycles na procesoru 128 vzorků 203 s; Marek vzhled obou hodnotí jako stejný. Cycles jen na výslovné přání.
 
 Vlastní scéna: skript v Pythonu (`bpy`) začni `bpy.ops.wm.read_factory_settings(use_empty=True)`, nastav `scene.render.engine`, `scene.render.filepath` a skonči `bpy.ops.render.render(write_still=True)` (animace: `animation=True`, výstup video přes `scene.render.image_settings`). HDRI dodávaná s Blenderem: `/app/blender/*/datafiles/studiolights/world/*.exr` (city, courtyard, forest, interior, night, studio, sunrise, sunset).
 
