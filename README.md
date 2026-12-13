@@ -430,6 +430,24 @@ Vzor (JSON nemá komentáře; vysvětlivky jsou pod ním):
   `rsync`, `scp`, `tar -C`, `unzip -d`, `awk -i inplace`, `sponge`, `ed`/`ex`/`vim -es`, `git -C … checkout`, nástroj
   `MultiEdit` a souborové nástroje MCP.
 
+### Od 0.27.0: kratší pravidla, skill `delegace` a výtah pro claude.ai (Marek 13. 12. 2026)
+
+Marek: „A není to pro Clauda horší, že má tak obrovské pokyny … nezhoršuje se kvalita práce?“ Dokumentace Claude Code
+(https://code.claude.com/docs/en/memory, „Write effective instructions“): „target under 200 lines per CLAUDE.md file.
+Longer files consume more context and reduce adherence.“ Přesun návodů do skillu Marek nechal na Claudovi, kratší
+profil schválil („to je jasné“).
+
+- `skills/delegace/SKILL.md` (jen Claude, načte se s pluginem, do claude.ai se nenahrává): celé příkazy pro Codex,
+  OpenCode a Antigravity, pojmenované relace, výběr modelu ze seznamu, postup křížové kontroly, úklid. Claude si ho
+  načte, než práci předá (ověřeno čerstvou session Sonnet s `--plugin-dir`: příkaz vzala ze skillu).
+- `pravidla.txt`, sekce „Claude, Codex a ChatGPT“: zůstaly zásady (komu co, kdo rozhoduje, model a effort, kontrola
+  výsledku, kdy křížová kontrola), návody jsou ve skillu. 20 553 → 17 781 znaků. `codex/AGENTS.md` beze změny
+  (návody na delegaci v něm nebyly).
+- Profil claude.ai už není celý `pravidla.txt`: `python3 claude-ai/profil.py | wl-copy` vypíše výtah bez sekcí
+  a odrážek, které platí jen pro práci na strojích (delegace, Workflow, HANDOFF, git, dočasné soubory, ssh klíče),
+  a se dvěma bloky na konci (Kód kompletní, Second Brain); 9 040 znaků místo 20 909. Když se vyřazovaná sekce
+  v pravidlech přejmenuje, skript skončí chybou.
+
 ### Od 0.26.0: dílna zrušená (Marek 13. 12. 2026)
 
 Marek: „Dílna je za mě obsolet. A je k ničemu. … dílnu bych úplně zrušil z našeho workflowu.“
@@ -438,7 +456,7 @@ Marek: „Dílna je za mě obsolet. A je k ničemu. … dílnu bych úplně zru�
   `codex/AGENTS.md` ani pokyny ChatGPT dílnu nezmiňovaly.
 - `pretool-guard.py`: `zadej_ukol` dílny (`…D_lna__zadej_ukol`, `mcp__dilna__zadej_ukol`) se vždy zamítne s důvodem,
   i podle dohody o agentech, dokud je konektor dílny v účtu připojený. Dohoda o agentech dílnu dál nepočítá.
-- Profil claude.ai: znovu vložit celý text bez sekce Dílna.
+- Profil claude.ai: znovu vložit (od 0.27.0 výtah `claude-ai/profil.py`).
 
 ### Od 0.25.0: každý projekt má git, projekt sám vratnost nedokládá (Marek 13. 12. 2026)
 
