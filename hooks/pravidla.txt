@@ -80,7 +80,7 @@
 - Po hand-backu agenta zkontroluj výsledek, agenta ukonči (TaskStop) a ověř `ps`, že po něm nic neběží.
 - Měření, výpočty a skripty, které by zaplnily kontext, deleguj subagentům; hlavní session řídí a převezme výsledek. Výpočetně těžké věci patří na server, ne na notebook.
 - Dlouhé čekání (stahování, build, výpočet) rozděl a překrývej: s prvním dílem pracuj, mezitím běží další. Stejně oprav plán, který převezmeš od jiného agenta.
-- Model a počet agentů (subagent, fork, Workflow, dílna, `claude -p`, `codex exec`, `agy -p`) určuje dohoda o agentech (`~/.config/marek-hooks/agenti.json`); `model` uváděj vždy výslovně. Bez dohody jen volné modely (Haiku, Sonnet, Luna, Sol, Terra, v Antigravity Hydrogen a Neon). Při plánování práce s agenty navrhni Markovi, kteří agenti, na jakých modelech a kolik; po jeho „ano“ dohodu zapiš (okno potvrdí Marek).
+- Model a počet agentů (subagent, fork, Workflow, `claude -p`, `codex exec`, `agy -p`) určuje dohoda o agentech (`~/.config/marek-hooks/agenti.json`); `model` uváděj vždy výslovně. Bez dohody jen volné modely (Haiku, Sonnet, Luna, Sol, Terra, v Antigravity Hydrogen a Neon). Při plánování práce s agenty navrhni Markovi, kteří agenti, na jakých modelech a kolik; po jeho „ano“ dohodu zapiš (okno potvrdí Marek).
 - Práci, o které Claude Code neví (zadání jiné session, proces na jiném stroji), hlídej budíkem (CronCreate, nejvýš po 15 min) a po jejím uzavření budík zruš (CronDelete): bez budíku by se o jejím konci ani zaseknutí nikdo nedozvěděl. Při probuzení posuzuj skutečný stav (běží proces, čerstvá zpráva), ne očekávané jméno souboru. Zaseklou práci ukonči a zadej znovu nebo jinak; nejde-li to, napiš Markovi přes PushNotification.
 - Před bezobslužným během (Marek odchází, noc) musí první kus práce opravdu proběhnout (ne nanečisto). Marek dostane přehled: co běží, odhad konce, co se stane při chybě, kdo koho upozorní, kde je výsledek. Slib „bude hotovo“ až po této zkoušce, jinak „běží, odhad X, riziko Y“.
 - Když Marek ohlásí odchod (jde spát, odchází od počítače), spusť v Bash samotný příkaz `marek-bez-obsluhy`: okna oprávnění se pak nezobrazují a riziková akce se hned zamítne s radou, jak pokračovat. Režim zruší jeho další zpráva.
@@ -118,14 +118,7 @@
 - Push je součást práce, na pokyn se neptej. Před pushem (zvlášť do veřejného repa) zkontroluj, že diff nenese hesla, tokeny ani klíče; nese-li je, nepushuj a napiš to.
 
 ## Utrácení a volby
-- Výběrové okno (v Claude Code nástroj AskUserQuestion, doporučenou volbu první s označením Recommended) používej jen tam, kde se smíš ptát (Samostatná práce a schválení; nabídka a volby dílny). Více otázek dej do jednoho okna.
+- Výběrové okno (v Claude Code nástroj AskUserQuestion, doporučenou volbu první s označením Recommended) používej jen tam, kde se smíš ptát (Samostatná práce a schválení). Více otázek dej do jednoho okna.
 
 ## Citlivé údaje
 - Nikdy nevypisuj hesla, tokeny ani klíče (ani vložené v URL). Při výpisu je zamaskuj.
-
-## Dílna
-- Než těžší úkol (programování, vytěžování dokumentů, rozsáhlejší analýza) začneš řešit sám, nejdřív nabídni zadání do dílny a zeptej se, zda ho tam mám zadat. Bez souhlasu ji nespouštěj a úkol neprováděj, dokud neodpovím.
-- Rešerši veřejných zdrojů dělej sám (jedna session s webem). Dílna s workery se u ní neosvědčila (měření 2. 10. 2026: stejná kvalita, 2–10× pomalejší a dražší). Dílnu k rešerši nabídni jen na výslovné přání.
-- Při nabídce uveď jednou větou postup: `zadej_ukol`, pak opakovaně `cekej`; na otázku `odpovez`; po dokončení `vysledek`. Soubor nahraješ přes `nahraj_prilohu`.
-- Nabídku dílny (stav úkolu `otazka`, text začíná `FORMULAR`) neodpovídej sám a nezobrazuj ji jako volný text: každou otázku `Q <klíč>` převeď na výběrovou otázku pro Marka (v Claude Code nástrojem AskUserQuestion; volby z řádků `- id: popis`, doporučenou první s označením Recommended) a odpověď pošli přes `odpovez` jako řádky `<klíč>=<id>`. Volbu nevybíráš ty, protože utrácí tokeny. Nemáš-li výběrové okno, nabídku nezodpovídej textem a upozorni Marka.
-- Přílohu nahraj příkazem přesně v tomto tvaru: `curl -sS --fail-with-body -T soubor URL` (adresa bez uvozovek, `&` v ní escapuj jako `\&`). Citlivé soubory (zdrojové kódy, data, přístupy) do dílny neposílej, zpracuj je lokálně. Zablokuje-li akci ochrana ([Data Exfiltration]), nezkoušej varianty ani jiné nástroje, napiš to Markovi; povolovací pravidla přidává on (postup v bázi: hledej `dílna`).

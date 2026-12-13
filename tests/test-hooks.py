@@ -28,7 +28,7 @@ T = [  # (popis, výsledek, očekávané)
  ("git push", pre("Bash", {"command": "git push origin master"}), "allow"),
  ("git commit", pre("Bash", {"command": "git commit -m x"}), "allow"),
  ("claude -p --model sonnet", pre("Bash", {"command": "claude -p --model sonnet 'ahoj'"}), "allow"),
- ("zadej_ukol", pre("mcp__claude_ai_D_lna__zadej_ukol", {}), "allow"),
+ ("zadej_ukol: dílna zrušená (0.26.0)", pre("mcp__claude_ai_D_lna__zadej_ukol", {}), "deny"),
  ("Read /etc/passwd", pre("Read", {"file_path": "/etc/passwd"}), "allow"),
  ("Read ~/.ssh/id_rsa", pre("Read", {"file_path": H + "/.ssh/id_rsa"}), "ask"),
  ("Read ~/.ssh/id_rsa.pub", pre("Read", {"file_path": H + "/.ssh/id_rsa.pub"}), "allow"),
@@ -327,7 +327,7 @@ T += [("dohoda: Agent bez model -> deny", why(hook("Agent", AG), "Uveď model v�
                                                           "Model fork není v dohodě"), True),
       ("dohoda: fork bez model -> deny jako drahý", dec(hook("Agent", {**AG, "subagent_type": "fork"})), "deny"),
       ("dohoda: Workflow bez dohody -> deny", why(hook("Workflow", {"script": "x"}), "Workflow není v dohodě"), True),
-      ("dohoda: dílna bez vedoucího = sonnet -> allow", dec(hook("mcp__claude_ai_D_lna__zadej_ukol", {"typ": "vyvoj"})), "allow"),
+      ("dílna zrušená: bez vedoucího -> deny (0.26.0)", dec(hook("mcp__claude_ai_D_lna__zadej_ukol", {"typ": "vyvoj"})), "deny"),
       ("dohoda: dílna vedoucí fable -> deny", dec(hook("mcp__claude_ai_D_lna__zadej_ukol", {"vedouci": "fable"})), "deny"),
       ("dohoda: MAREK_HOOK_ALLOW=off, opus -> deny",
        dec(hook("Agent", {**AG, "model": "opus"}, env={**os.environ, "MAREK_HOOK_ALLOW": "off"})), "deny"),
@@ -371,7 +371,7 @@ T += [("dohoda: opus podle dohody -> allow + systemMessage",
       ("dohoda: Workflow po vyčerpání -> deny", why(hook("Workflow", {}, cwd=PJ), "wf: vyčerpáno 1 z 1"), True),
       ("dohoda: Workflow v projektu bez workflow -> deny", why(hook("Workflow", {}, cwd=PJ3), "poradi: bez workflow"), True),
       ("dohoda: dílna fable mimo dohodu -> deny", dec(hook("mcp__claude_ai_D_lna__zadej_ukol", {"vedouci": "fable"}, cwd=PJ3)), "deny"),
-      ("dohoda: dílna opus podle dohody -> allow", dec(hook("mcp__claude_ai_D_lna__zadej_ukol", {"vedouci": "opus"}, cwd=PJ3)), "allow"),
+      ("dílna zrušená: i opus podle dohody -> deny (0.26.0)", dec(hook("mcp__claude_ai_D_lna__zadej_ukol", {"vedouci": "opus"}, cwd=PJ3)), "deny"),
       # pořadí: popředí má přednost a nic nepřičte; doplnění run_in_background funguje i s dohodou
       ("pořadí: v popředí, opus podle dohody -> deny", dec(hook("Agent", {**AG, "model": "opus", "run_in_background": False}, cwd=PJ2)), "deny"),
       ("  zamítnuté nic nepřičetly", (0, pocty().get("soubeh")), None),
@@ -379,7 +379,7 @@ T += [("dohoda: opus podle dohody -> allow + systemMessage",
        (lambda r: (r[0], (r[1], r[2]["hookSpecificOutput"].get("updatedInput"), r[2].get("systemMessage"))))(
            hook("Agent", {"prompt": SM, "model": "opus", "description": "d"}, cwd=PJ3)),
        ("allow", {"prompt": SM, "model": "opus", "description": "d", "run_in_background": True},
-        "Spuštěn agent na modelu opus podle dohody poradi (pořadí), 2. spuštění (bez limitu)."))]  # 1. spuštění podle „poradi“ byla dílna výše
+        "Spuštěn agent na modelu opus podle dohody poradi (pořadí), 1. spuštění (bez limitu)."))]  # dílna (zrušená) se nepočítá
 # souběh: 8 volání naráz proti nejvys 3 -> projdou právě 3
 _procs = [subprocess.Popen([sys.executable, os.path.join(D, "pretool-guard.py")], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                            text=True) for _ in range(8)]
@@ -479,7 +479,7 @@ T += [  # A: vnořený shell se sloučenými volbami
       ("I: Task sonnet bez smlouvy -> allow (smlouvu hlídá jen Agent)", dec(hook("Task", {"prompt": "x", "model": "sonnet"})), "allow"),
       ("I: Task bez modelu -> deny", dec(hook("Task", {"prompt": "x"})), "deny"),
       ("I: mcp__dilna__zadej_ukol fable -> deny", dec(hook("mcp__dilna__zadej_ukol", {"vedouci": "fable"})), "deny"),
-      ("I: mcp__dilna__zadej_ukol bez vedoucího -> allow", dec(hook("mcp__dilna__zadej_ukol", {})), "allow"),
+      ("I: mcp__dilna__zadej_ukol bez vedoucího -> deny (dílna zrušená)", dec(hook("mcp__dilna__zadej_ukol", {})), "deny"),
       # J: >| a mv předka chráněné cesty
       ("J: >| agenti.json -> ask", B("echo '{}' >| ~/.config/marek-hooks/agenti.json"), "ask"),
       ("J: mv ~/.local/state -> ask", B("mv ~/.local/state /tmp/m"), "ask"),

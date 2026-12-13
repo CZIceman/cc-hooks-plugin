@@ -31,7 +31,7 @@ Zahazování otázek AskUserQuestion podle textu (0.7.0) je zrušené: kdy se pt
 Od 0.12.0 navíc dohled nad delegací: Agent musí běžet na pozadí a mít smlouvu (HOTOVO:, PŘI CHYBĚ:), dlouhá zpráva
 jiné session (SendMessage nad 300 znaků) také; jinak deny. Vypínač MAREK_DOHLED=off. Viz blok „dohled“ u kódu.
 Od 0.18.0 dohoda o agentech (rozhodnutí Marka 6. 12. 2026, bez vypínače, nikdy okno): každé spuštění agenta (Agent/Task,
-Workflow, zadej_ukol dílny, `claude -p`, `codex exec`/`review` v Bash) musí mít model výslovně, jinak deny. Volné modely projdou,
+Workflow, `claude -p`, `codex exec`/`review` v Bash) musí mít model výslovně, jinak deny. Volné modely projdou,
 drahý model jen podle dohody v ~/.config/marek-hooks/agenti.json (mění ji jen Marek, zápis je v PROTECT), jinak deny.
 Viz blok „dohoda o agentech“ u kódu.
 
@@ -384,7 +384,7 @@ if os.environ.get("MAREK_DOHLED", "on").strip().lower() != "off":
 # 6. 12. 2026 session pustila osm subagentů bez parametru model; zdědili model session (Fable) a za čtvrt hodiny
 # vyčerpali pětihodinový limit a asi čtvrtinu týdenního. Okno by zastavilo práci na pozadí (v noci), proto o drahém
 # modelu rozhoduje dohoda, kterou Marek potvrdil předem (soubor DOHODA, zápis do něj je v PROTECT = okno).
-# Jedna funkce pro všechny cesty: Agent/Task (fork = model „fork“), Workflow, zadej_ukol dílny a `claude -p` /
+# Jedna funkce pro všechny cesty: Agent/Task (fork = model „fork“), Workflow a `claude -p` /
 # `codex exec`/`review` v Bash (viz check). Selhání posouzení zavírá (deny), ne pouští. Smlouva a pozadí (blok výše) mají přednost; počítá se až těsně před povolením.
 VOLNE = ["haiku", "sonnet", "luna", "sol", "terra", "hydrogen", "neon"]  # volné rodiny, když soubor nebo klíč „volne“ chybí
 DOHODA = home + "/.config/marek-hooks/agenti.json"
@@ -478,7 +478,7 @@ def dohoda_agentu(spusteni):
     return "\n".join(radky)
 
 
-# Task = starší název nástroje Agent (smlouvu výše hlídá jen Agent, model i Task); dílna i jako mcp__dilna__zadej_ukol.
+# Task = starší název nástroje Agent (smlouvu výše hlídá jen Agent, model i Task); dílna (zrušená) i jako mcp__dilna__zadej_ukol.
 try:
     if not CODEX and tool in ("Agent", "Task"):
         _m = ti.get("model").strip() if isinstance(ti.get("model"), str) else ""
@@ -487,9 +487,9 @@ try:
         SYSMSG = dohoda_agentu([(_m, False)])
     elif not CODEX and tool == "Workflow":
         SYSMSG = dohoda_agentu([("", True)])
-    elif re.search(r"(D_lna|dilna)__zadej_ukol$", tool, re.I):
-        _v = ti.get("vedouci")
-        SYSMSG = dohoda_agentu([(_v.strip() if isinstance(_v, str) and _v.strip() else "sonnet", False)])  # výchozí sonnet
+    elif re.search(r"(D_lna|dilna)__zadej_ukol$", tool, re.I):  # dílna zrušená (0.26.0, Marek 13. 12. 2026)
+        out("deny", "Dílna je zrušená (Marek 13. 12. 2026: „Dílna je za mě obsolet“). Práci udělej sám, nebo ji "
+            "deleguj subagentovi, Codexu či Antigravity podle pravidel.")
 except Exception as e:  # selhání posouzení zavírá: agent se bez posouzení nespustí
     out("deny", f"Spuštění agenta se nepodařilo posoudit ({type(e).__name__}); zkontroluj vstup nástroje.")
 

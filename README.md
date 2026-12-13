@@ -430,6 +430,16 @@ Vzor (JSON nemá komentáře; vysvětlivky jsou pod ním):
   `rsync`, `scp`, `tar -C`, `unzip -d`, `awk -i inplace`, `sponge`, `ed`/`ex`/`vim -es`, `git -C … checkout`, nástroj
   `MultiEdit` a souborové nástroje MCP.
 
+### Od 0.26.0: dílna zrušená (Marek 13. 12. 2026)
+
+Marek: „Dílna je za mě obsolet. A je k ničemu. … dílnu bych úplně zrušil z našeho workflowu.“
+
+- `pravidla.txt`: sekce „Dílna“ odstraněna, z výčtu agentů v „Kdo deleguje“ a z „Utrácení a volby“ zmínka o dílně pryč.
+  `codex/AGENTS.md` ani pokyny ChatGPT dílnu nezmiňovaly.
+- `pretool-guard.py`: `zadej_ukol` dílny (`…D_lna__zadej_ukol`, `mcp__dilna__zadej_ukol`) se vždy zamítne s důvodem,
+  i podle dohody o agentech, dokud je konektor dílny v účtu připojený. Dohoda o agentech dílnu dál nepočítá.
+- Profil claude.ai: znovu vložit celý text bez sekce Dílna.
+
 ### Od 0.25.0: každý projekt má git, projekt sám vratnost nedokládá (Marek 13. 12. 2026)
 
 **Proč:** křížová kontrola Codexem (13. 12. 2026) ukázala, že strážce bral cestu ve složce projektu (`CLAUDE_PROJECT_DIR`, cwd) za vratnou i bez gitu: session spuštěná v `~/claude` by pustila `rm -rf ~/claude/<podprojekt>`. Marek: „git musí být pro každý projekt. Hotovo, tečka. … při první nějaké interakci se mě zeptá ten agent na git. A udělá init.“
