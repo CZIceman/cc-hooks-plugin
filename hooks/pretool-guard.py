@@ -384,7 +384,7 @@ if os.environ.get("MAREK_DOHLED", "on").strip().lower() != "off":
 # modelu rozhoduje dohoda, kterou Marek potvrdil předem (soubor DOHODA, zápis do něj je v PROTECT = okno).
 # Jedna funkce pro všechny cesty: Agent/Task (fork = model „fork“), Workflow, zadej_ukol dílny a `claude -p` /
 # `codex exec`/`review` v Bash (viz check). Selhání posouzení zavírá (deny), ne pouští. Smlouva a pozadí (blok výše) mají přednost; počítá se až těsně před povolením.
-VOLNE = ["haiku", "sonnet", "luna", "sol", "terra"]  # volné rodiny, když soubor nebo klíč „volne“ chybí
+VOLNE = ["haiku", "sonnet", "luna", "sol", "terra", "hydrogen", "neon"]  # volné rodiny, když soubor nebo klíč „volne“ chybí
 DOHODA = home + "/.config/marek-hooks/agenti.json"
 POCTY = home + "/.local/state/marek-hooks/agenti-pocty.json"  # kolikrát se podle které dohody spouštělo (podle id)
 BEZ_MODELU = ("Uveď model výslovně; bez něj agent dědí model session nebo výchozí model. "
@@ -499,7 +499,10 @@ def under(p, base):
 PROTECT = [r"^%s/\.claude/(settings[^/]*\.json|hooks|plugins)(/|$)" % re.escape(home),
            r"^%s/\.config/marek-hooks(/|$)" % re.escape(home),
            r"^%s/\.local/state/marek-hooks(/|$)" % re.escape(home),  # počítadlo dohody o agentech (0.18.0)
-           r"^/etc/claude-code(/|$)", r"/\.ssh(/|$)", r"/\.gnupg(/|$)"]
+           r"^/etc/claude-code(/|$)", r"/\.ssh(/|$)", r"/\.gnupg(/|$)",
+           # Antigravity (0.24.0): pravidla, hooky, pluginy a nastavení oprávnění agy
+           r"^%s/\.gemini/((config/)?(AGENTS|GEMINI)\.md|config/(hooks\.json|rules|plugins)|antigravity-cli/settings\.json)(/|$)"
+           % re.escape(home)]
 if CODEX:
     PROTECT.extend(r"^%s/(AGENTS(?:\.override)?\.md|auth\.json|config\.toml|hooks\.json|hooks|marek-hooks|plugins|rules)(/|$)"
                    % re.escape(root) for root in {codex_home, home + "/.codex"})
@@ -518,7 +521,7 @@ def protected(p):
 
 # Konkrétní chráněná místa (pro mv předka: `mv ~/.config /tmp/c` odnese i ~/.config/marek-hooks).
 PROTECT_ROOTS = [home + x for x in ("/.claude/settings.json", "/.claude/hooks", "/.claude/plugins", "/.config/marek-hooks",
-                                    "/.local/state/marek-hooks", "/.ssh", "/.gnupg")] + ["/etc/claude-code"]
+                                    "/.local/state/marek-hooks", "/.ssh", "/.gnupg", "/.gemini")] + ["/etc/claude-code"]
 if CODEX:
     PROTECT_ROOTS += [codex_home, home + "/.codex", "/etc/codex"]
 
@@ -914,6 +917,9 @@ SSH_OPT = {"-B", "-b", "-c", "-D", "-E", "-e", "-F", "-I", "-i", "-J", "-L", "-l
 HELP = {"-h", "--help", "-V", "-v", "--version"}  # nápověda a verze nejsou spuštění agenta
 
 
+AGY_PRINT = ("-p", "--print", "--prompt")  # agy --help 1.5.30: běh jednoho zadání bez obsluhy
+
+
 def model_volba(args, jmena, config=False):
     """Model z voleb (poslední vyhrává): --model X, --model=X, u Codexu i -m X, -mX, -c/--config model=X, -cmodel=X,
     --config=model=X; "" = neuveden."""
@@ -999,6 +1005,10 @@ def check(words, ecwd, remote):
             LAUNCHES.append((model_volba(args, ("--fallback-model",)), False))  # záložní model posoudí dohoda také
     elif head == "codex" and codex_exec(args):
         LAUNCHES.append((model_volba(args, ("-m", "--model"), config=True), False))
+    elif head == "agy" and any(a in AGY_PRINT or a.split("=", 1)[0] in AGY_PRINT for a in args) \
+            and not any(a in HELP for a in args):
+        # Antigravity CLI bez obsluhy (0.24.0); bez --model by běžel výchozí model z nastavení agy
+        LAUNCHES.append((model_volba(args, ("--model",)), False))
 
     # vnořený shell a vzdálené příkazy
     if head in ("bash", "sh", "zsh", "dash"):
@@ -1154,7 +1164,7 @@ def run_all(c, ecwd, remote):
 try:
     run_all(cmd, cwd, False)
 except Exception:
-    if re.search(r"\b(claude|codex)\b", cmd):  # mohl by to být běh agenta: zavřít, ne pustit (0.18.0)
+    if re.search(r"\b(claude|codex|agy)\b", cmd):  # mohl by to být běh agenta: zavřít, ne pustit (0.18.0)
         out("deny", "Příkaz se nepodařilo rozebrat, spusť ho jednodušeji (agenta s výslovným --model / -m).")
     sys.exit(0)  # chyba skriptu: fail-open bez allow
 

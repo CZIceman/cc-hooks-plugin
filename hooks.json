@@ -1,0 +1,10 @@
+{
+  "marek-cc-hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "^(run_command|write_file|edit_file|read_file)$",
+        "hooks": [{"type": "command", "command": "python3 ./hooks/agy-guard.py", "timeout": 30}]
+      }
+    ]
+  }
+}

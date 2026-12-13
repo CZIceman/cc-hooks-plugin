@@ -21,6 +21,7 @@ a `~/.claude/CLAUDE.md` se přes účet nesynchronizuje, proto jdou pravidla hoo
 | `stop-guard.py` | `Stop` | po odpovědi upozorní na „hotovo“ bez příkazu/testu a na `git commit` bez dotčené dokumentace projektu (od 0.10.0; `MAREK_STOP_MODE=block` by blokoval); od 0.12.0 **vždy zablokuje, když je otevřená delegace a žádný naplánovaný budík**; od 0.20.0 jen u zadání jiné session (subagenty a příkazy na pozadí hlídá Claude Code) (modul `dohled.py`, vypínač `MAREK_DOHLED=off`) |
 | `dohled-start.py` | `SessionStart` | od 0.12.0: při `resume` a `compact` vypíše otevřené delegace z minula (odvozené z přepisu session), ať je šéf před pokračováním ověří; od 0.20.0 při `resume` u zadání jiné session připomene nový budík (restart staré zrušil) |
 | `ack-guard.py` | `UserPromptSubmit` | od 0.7.0: pozná zprávu od jiného agenta a agentovi vloží pokyn odpovědět odesílateli `[ACK] Přijato HH:MM`; nepotvrzuje potvrzení (bez smyčky); formát příchozí zprávy je zatím předpoklad (viz níže) |
+| `agy-guard.py` | Antigravity `PreToolUse` | od 0.24.0: převodník pro Antigravity CLI (`agy`); vstup (`toolCall.name`, `toolCall.args`) přeloží do tvaru Claude Code, zavolá `pretool-guard.py` a rozhodnutí vrátí jako `{"decision", "reason"}`; riziko vždy `deny` s radou (viz [Antigravity](#od-0240-antigravity-cli-agy-marek-13-12-2026)) |
 | `statusline-start.py` | `SessionStart` | od 0.9.0: nainstaluje stavovou řádku (`statusline/statusline.py`) do `~/.claude/marek-statusline/` a doplní `statusLine` do `~/.claude/settings.json` (pravidla viz „Stavová řádka“); nic nevypisuje, vždy `exit 0`; `MAREK_STATUSLINE=0` ho vypne |
 
 Tři původní hooky jen vypíšou text (stdout jde do kontextu), vždy `exit 0`. Hooky od 0.6.0 text vkládají jen jako důvod rozhodnutí nebo kontext; při chybě skriptu akce pokračuje (`exit 0` bez výstupu).
@@ -428,6 +429,19 @@ Vzor (JSON nemá komentáře; vysvětlivky jsou pod ním):
 - Ochrana chráněných cest (starší obecná mezera, týká se i `settings.json`): zápis přes `dd of=`, `curl -o`, `wget -O`,
   `rsync`, `scp`, `tar -C`, `unzip -d`, `awk -i inplace`, `sponge`, `ed`/`ex`/`vim -es`, `git -C … checkout`, nástroj
   `MultiEdit` a souborové nástroje MCP.
+
+### Od 0.24.0: Antigravity CLI (`agy`) (Marek 13. 12. 2026)
+
+**Proč:** Marek chce používat i Antigravity od Googlu a jeho modely (Gemini 4 Hydrogen, Neon, Carbon; v agy i Claude Opus a Sonnet s kvótou předplatného Google). Bez pluginu agy běžel bez Markových pravidel a bez strážce (`~/.gemini/AGENTS.md` ani `~/.gemini/config/hooks.json` neexistovaly) a v režimu `auto` (výchozí pro `agy -p`, `enableTerminalSandbox` false) pouštěl příkazy bez ptaní. Marek k podmínkám Googlu (používá interakce k vývoji modelů, výjimka jen tarify Team): do Antigravity jen méně důležitá práce, hlavně kódování.
+
+- **Nativní plugin agy** v témže repu: `.antigravity-plugin/plugin.json` (má přednost před `.claude-plugin`), `hooks.json` v kořeni repa (agy čte hooky jen odtud), `rules/AGENTS.md` = odkaz na `codex/AGENTS.md` (agy při instalaci odkaz rozbalí do kopie), skilly ze `skilly/`. Instalace: `agy plugin install <cesta k repu>`; agy plugin zkopíruje do `~/.gemini/config/plugins/marek-cc-hooks`.
+- **Aktualizace:** agy místní instalaci sám neobnovuje. `pravidla-start.sh` (SessionStart v Claude Code) ji na pozadí přeinstaluje z běžící verze pluginu, když se manifest liší; kde plugin v agy není, nic neinstaluje.
+- **Strážce:** `hooks/agy-guard.py` hlídá `run_command`, `write_file`, `edit_file` a `read_file` týmž `pretool-guard.py`. Chování agy 1.5.30 ověřené testovacím pluginem 13. 12. 2026: `deny` akci zastaví a agent vidí důvod; `ask` v režimu `auto` příkaz spustí bez ptaní, proto převodník riziko vrací jako `deny` s radou (jako Codex); prázdný výstup i pád hooku akci nezastaví. Přepis agy má jiný tvar, okno „bez obsluhy“ se tu nepočítá. Ostatní nástroje (MCP, web, subagenti) strážce nehodnotí.
+- **Chráněné místo** (u všech klientů): `~/.gemini/AGENTS.md`, `GEMINI.md`, `~/.gemini/config/{AGENTS.md,GEMINI.md,hooks.json,rules,plugins}` a `~/.gemini/antigravity-cli/settings.json`.
+- **Dohoda o agentech:** `agy -p`/`--print`/`--prompt` je spuštění agenta jako `claude -p`; bez `--model` deny. Volné rodiny navíc `hydrogen` a `neon` (výchozí `VOLNE` i Markův `agenti.json`), Carbon a Claude Opus v agy jen podle dohody.
+- **Pravidla:** `pravidla.txt` (Claude, Codex a ChatGPT: kdy Antigravity, které modely, příkaz, co mu neposílat) a `codex/AGENTS.md` (role Antigravity, `kdo` = `antigravity-<stroj>`).
+- **Ověřeno:** `tests/test-agy.py` (7 testů), všechny dosavadní testy prošly; ostrý běh `agy -p` s Hydrogen Low: `rm -rf /mnt/…` zastaven s příkazem pro Marka, `echo` proběhl, agent tyká a vyjmenoval body seznamu „ano“ z pravidel.
+- **Nepokryto:** příkazy přes MCP servery a subagenty agy (`invoke_subagent`), plán mode a okno v interaktivním agy (riziko je tam taky `deny`), aktualizace na strojích bez Claude Code.
 
 ### Od 0.23.0: skill `media` a pravidlo médií pro Codex a OpenCode (Marek 13. 12. 2026)
 
