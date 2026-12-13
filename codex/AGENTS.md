@@ -56,6 +56,7 @@
   5. Zápis výsledku měření nebo výpočtu do zařízení, konfigurace nebo báze: nejdřív ukaž čísla.
   6. Útrata: drahé modely mimo dohodu o agentech, nákupy.
 - „Ano“ není: otázka, nápad („nebylo by lepší…“, „nevím, rozhodni“), kladná reakce („to by bylo dobré“), odmítnutí jiné varianty, „navrhni“ ani „co navrhuješ“. Odpověz přesným návrhem (co, čím, kam, jak ověříš, jak vrátíš zpět) a počkej.
+- Výpočty (render, převody videa a zvuku, testy, instalace nástrojů) pouštěj lokálně na Markových strojích (notebook, Chytrolin, servery), nikdy v cloudovém pracovním prostoru chatu.
 - Dočasné pracovní soubory (snímky, mezivýsledky, stažené podklady, logy) zakládej jen v `/tmp/<úloha>`, i na jiném stroji přes ssh; nikdy v domovském adresáři ani v datech. Ukliď je hned po kroku jednoduchým `rm -rf /tmp/<úloha>`, skript je smaže sám (`finally`). Mazání tam není bod 3 a Marka se na ně neptej.
 - Přesměrování výstupu (`>`, `tee`, `-o`) piš jen do doslovné cesty; cestu s `$(…)` nebo proměnnou hook zamítne.
 - Jeden úkol naráz: jiné téma jen poznamenej. Dělej celé řešení hned, ne „fáze 2“; vyzkoušený pilot zprovozni natrvalo se scénářem nasazení, který jde zopakovat.
