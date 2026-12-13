@@ -69,12 +69,17 @@ fi
 # Codex na tomto stroji: pravidla aktuální i bez schválených hooků Codexu.
 [ -d "$codex_home" ] && [ -n "$codex_tmp" ] && zapis "$codex_home/AGENTS.md" "$codex_tmp"
 # Antigravity (od 0.24.0): agy si plugin při instalaci kopíruje do ~/.gemini/config/plugins a sám ho z místní
-# instalace neaktualizuje. Je-li tam marek-cc-hooks a jeho manifest se liší od této verze, nainstaluje se znovu
-# odsud (na pozadí, start session nečeká). Kde plugin v agy není, nic se neinstaluje.
+# instalace neaktualizuje. Je-li tam marek-cc-hooks ve starší verzi (nebo mu chybí strážce), nainstaluje se znovu
+# odsud (na pozadí, start session nečeká). Starší session se starší kopií pluginu novější instalaci nepřepíše.
+# Kde plugin v agy není, nic se neinstaluje.
 agy_dir="$HOME/.gemini/config/plugins/marek-cc-hooks"
 agy_bin="$(command -v agy 2>/dev/null || printf '%s' "$HOME/.local/bin/agy")"
-if [ -d "$agy_dir" ] && [ -x "$agy_bin" ] && [ -r "$d/../.antigravity-plugin/plugin.json" ] \
-    && ! cmp -s "$d/../.antigravity-plugin/plugin.json" "$agy_dir/.antigravity-plugin/plugin.json"; then
+agy_verze() { sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$1" 2>/dev/null | head -n 1; }
+agy_zde="$(agy_verze "$d/../.antigravity-plugin/plugin.json")"
+agy_tam="$(agy_verze "$agy_dir/.antigravity-plugin/plugin.json")"
+if [ -d "$agy_dir" ] && [ -x "$agy_bin" ] && [ -n "$agy_zde" ] && [ -r "$d/agy-guard.py" ] \
+    && { [ ! -r "$agy_dir/hooks/agy-guard.py" ] || { [ "$agy_zde" != "$agy_tam" ] \
+         && [ "$(printf '%s\n%s\n' "$agy_tam" "$agy_zde" | sort -V | tail -n 1)" = "$agy_zde" ]; }; }; then
   ( cd /tmp && setsid timeout 120 "$agy_bin" plugin install "$(cd "$d/.." && pwd)" </dev/null >/dev/null 2>&1 & ) 2>/dev/null
 fi
 # Od 0.13.0: po zhuštění kontextu (source "compact") připomenout, jak navázat (Marek 20. 11. 2026).

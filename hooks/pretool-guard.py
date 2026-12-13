@@ -55,6 +55,7 @@ sys.excepthook = lambda *a: os._exit(0)
 # Codex: PreToolUse riziko zamítne, u bezpečné akce mlčí. PermissionRequest
 # se volá až při žádosti Codexu o povolení a schvaluje jen nerizikový Bash.
 CODEX = os.environ.get("MAREK_HOOK_KLIENT") == "codex"
+AGY = os.environ.get("MAREK_HOOK_KLIENT") == "antigravity"  # od 0.24.0 přes hooks/agy-guard.py
 CODEX_ASK = ("Rizikovou akci Codex zastavil. Jednou větou Markovi popiš, co se zastavilo a proč. "
              "U shellové akce připoj jeden přesný příkaz, který Marek spustí sám v terminálu "
              "nebo v Codex TUI jako `!příkaz` podle platných oprávnění. "
@@ -127,6 +128,7 @@ if CODEX:
     import codex_transcript
     import fcntl
     import stat
+if CODEX or AGY:
     codex_home = os.path.realpath(os.path.expanduser(os.environ.get("CODEX_HOME") or home + "/.codex"))
 
 
@@ -501,9 +503,10 @@ PROTECT = [r"^%s/\.claude/(settings[^/]*\.json|hooks|plugins)(/|$)" % re.escape(
            r"^%s/\.local/state/marek-hooks(/|$)" % re.escape(home),  # počítadlo dohody o agentech (0.18.0)
            r"^/etc/claude-code(/|$)", r"/\.ssh(/|$)", r"/\.gnupg(/|$)",
            # Antigravity (0.24.0): pravidla, hooky, pluginy a nastavení oprávnění agy
-           r"^%s/\.gemini/((config/)?(AGENTS|GEMINI)\.md|config/(hooks\.json|rules|plugins)|antigravity-cli/settings\.json)(/|$)"
-           % re.escape(home)]
-if CODEX:
+           r"^%s/\.gemini/((config/)?(AGENTS|GEMINI)\.md|config/(hooks\.json|rules|plugins|mcp_config\.json)|antigravity-cli/settings\.json)(/|$)"
+           % re.escape(home),
+           r"/\.agents/(hooks\.json|mcp_config\.json)$"]  # hooky a MCP projektu v agy (křížová kontrola 13. 12. 2026)
+if CODEX or AGY:
     PROTECT.extend(r"^%s/(AGENTS(?:\.override)?\.md|auth\.json|config\.toml|hooks\.json|hooks|marek-hooks|plugins|rules)(/|$)"
                    % re.escape(root) for root in {codex_home, home + "/.codex"})
     PROTECT.append(r"/\.codex/(AGENTS(?:\.override)?\.md|config\.toml|hooks\.json|hooks|rules)(/|$)")
@@ -521,8 +524,11 @@ def protected(p):
 
 # Konkrétní chráněná místa (pro mv předka: `mv ~/.config /tmp/c` odnese i ~/.config/marek-hooks).
 PROTECT_ROOTS = [home + x for x in ("/.claude/settings.json", "/.claude/hooks", "/.claude/plugins", "/.config/marek-hooks",
-                                    "/.local/state/marek-hooks", "/.ssh", "/.gnupg", "/.gemini")] + ["/etc/claude-code"]
-if CODEX:
+                                    "/.local/state/marek-hooks", "/.ssh", "/.gnupg", "/.gemini/AGENTS.md", "/.gemini/GEMINI.md",
+                                    "/.gemini/config/AGENTS.md", "/.gemini/config/GEMINI.md", "/.gemini/config/hooks.json",
+                                    "/.gemini/config/rules", "/.gemini/config/plugins", "/.gemini/config/mcp_config.json",
+                                    "/.gemini/antigravity-cli/settings.json")] + ["/etc/claude-code"]
+if CODEX or AGY:
     PROTECT_ROOTS += [codex_home, home + "/.codex", "/etc/codex"]
 
 def in_data(p, remote=False):
@@ -610,7 +616,9 @@ if tool in ("Edit", "Write", "NotebookEdit"):
 
 # ---------- tajné soubory (Bash i Read): vzory ----------
 SECRET = [r"\.bash_history", r"/\.ssh/", r"\.gnupg", r"\.netrc", r"(^|/)\.env$", r"id_(rsa|ed25519|ecdsa)"]
-if CODEX:
+SECRET.append(r"/\.gemini/config/mcp_config\.json$")  # agy: MCP servery s hlavičkami Authorization
+SECRET.append(r"/\.agents/mcp_config\.json$")
+if CODEX or AGY:
     SECRET.extend(r"(?:^|\s)%s/auth\.json$" % re.escape(root)
                   for root in {codex_home, home + "/.codex"})
     SECRET.append(r"/\.codex/auth\.json$")
@@ -1005,6 +1013,9 @@ def check(words, ecwd, remote):
             LAUNCHES.append((model_volba(args, ("--fallback-model",)), False))  # záložní model posoudí dohoda také
     elif head == "codex" and codex_exec(args):
         LAUNCHES.append((model_volba(args, ("-m", "--model"), config=True), False))
+    elif head == "agy" and args[:1] in (["plugin"], ["plugins"], ["mcp"]) and len(args) > 1 \
+            and args[1] in ("install", "uninstall", "import", "enable", "disable", "add", "remove"):
+        problems.append(f"změna pluginů nebo MCP serverů Antigravity (agy {args[0]} {args[1]})")
     elif head == "agy" and any(a in AGY_PRINT or a.split("=", 1)[0] in AGY_PRINT for a in args) \
             and not any(a in HELP for a in args):
         # Antigravity CLI bez obsluhy (0.24.0); bez --model by běžel výchozí model z nastavení agy

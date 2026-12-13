@@ -66,6 +66,40 @@ class AgyGuard(unittest.TestCase):
         self.assertEqual(self.guard("run_command", CommandLine="agy --help"), {"decision": "allow"})
         self.assertEqual(self.guard("run_command", CommandLine="agy models"), {"decision": "allow"})
 
+    # ---------- opravy po křížové kontrole Codexem (13. 12. 2026) ----------
+    def test_relativni_cesta_k_cwd_udalosti(self):
+        jinde = self.home / "projekt"
+        jinde.mkdir()
+        data = {"cwd": str(self.home / ".gemini" / "config"), "toolCall": {"name": "write_file", "args": {"Path": "hooks.json"}}}
+        (self.home / ".gemini" / "config").mkdir(parents=True)
+        r = subprocess.run([sys.executable, HOOKS / "agy-guard.py"], env=self.env, input=json.dumps(data),
+                           capture_output=True, text=True, check=True, cwd=jinde)
+        self.assertEqual(json.loads(r.stdout)["decision"], "deny")
+
+    def test_selhani_strazce_zamitne(self):
+        kopie = self.home / "hooks"
+        kopie.mkdir()
+        (kopie / "agy-guard.py").write_text((HOOKS / "agy-guard.py").read_text())
+        (kopie / "pretool-guard.py").write_text("import sys; sys.exit(1)\n")
+        data = {"cwd": str(self.home), "toolCall": {"name": "run_command", "args": {"CommandLine": "echo ahoj"}}}
+        r = subprocess.run([sys.executable, kopie / "agy-guard.py"], env=self.env, input=json.dumps(data),
+                           capture_output=True, text=True, check=True)
+        self.assertEqual(json.loads(r.stdout)["decision"], "deny")
+
+    def test_mcp_projektove_hooky_a_presun_predka(self):
+        self.assertEqual(self.guard("read_file", Path=str(self.home / ".gemini/config/mcp_config.json"))["decision"], "deny")
+        self.assertEqual(self.guard("write_file", Path=str(self.home / "data/.agents/hooks.json"))["decision"], "deny")
+        self.assertEqual(self.guard("write_file", Path=str(self.home / ".codex/config.toml"))["decision"], "deny")
+        (self.home / ".gemini/config/plugins").mkdir(parents=True)
+        self.assertEqual(self.guard("run_command", CommandLine="mv ~/.gemini/config /tmp/x")["decision"], "deny")
+        self.assertEqual(self.guard("run_command", CommandLine="agy plugin uninstall marek-cc-hooks")["decision"], "deny")
+        self.assertEqual(self.guard("run_command", CommandLine="agy plugin list"), {"decision": "allow"})
+
+    def test_send_input_jako_prikaz(self):
+        self.assertEqual(self.guard("manage_task", Action="send_input", TaskId="1", Input="rm -rf /mnt/nas/fotky")["decision"],
+                         "deny")
+        self.assertIsNone(self.guard("manage_task", Action="list"))
+
     def test_ostatni_nastroje_bez_nazoru(self):
         self.assertIsNone(self.guard("search_web", query="x"))
         self.assertIsNone(self.guard("call_mcp_tool", ServerName="s", ToolName="t", Arguments={}))
