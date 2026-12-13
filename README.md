@@ -453,6 +453,7 @@ Vzor (JSON nemá komentáře; vysvětlivky jsou pod ním):
 - Claude Code skill dostane přes účet claude.ai (`bash skilly/zabal.sh`, Marek nahraje).
 - Ověřeno 13. 12. 2026: Codex (gpt-6.2-sol) i OpenCode (qwen4-35b-a3b na Chytrolinu) podle skillu sami vyrenderovali scénu v Blenderu EEVEE (Codex 60 s celkem, OpenCode 127 s), oba použili `--filesystem` a absolutní cestu ke skriptu.
 - 0.24.1: pravidlo „výpočty lokálně na Markových strojích, nikdy v cloudovém pracovním prostoru chatu“ v `pravidla.txt` i `codex/AGENTS.md` (Marek 13. 12. 2026: „Pravidlo o lokálních výpočtech zapiš do pluginu“).
+- 0.24.3: pravidlo zmírněno: když místní stroj nebo služba nejsou k dispozici, agent řekne, co nejde a co má v cloudu, a po Markově ano smí cloudové nástroje používat do konce session (Marek 13. 12. 2026: „my nemůžeme být odkázáni na to, že něco nefunguje … měl by to nahlásit … a já to schválím, alebo ne“).
 - 0.23.1: výchozí render EEVEE (Marek: „to je obrovský rozdíl … časový. A kvalita … stejná“), studiové pozadí.
 
 ### Od 0.22.0: pravidla se načítají celá, i subagentům a v Codexu (Marek 11. 12. 2026)

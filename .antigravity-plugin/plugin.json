@@ -2,7 +2,7 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "marek-cc-hooks",
   "displayName": "marek-cc-hooks",
-  "version": "0.24.2",
+  "version": "0.24.3",
   "description": "Pravidla a strážce marek-cc-hooks pro Antigravity: pravidla Marka (rules/AGENTS.md = codex/AGENTS.md), strážce nevratných akcí, tajemství a nastavení (hooks/agy-guard.py nad týmž pretool-guard.py jako Claude Code a Codex) a vlastní skilly Marka (skilly/).",
   "author": {"name": "Marek"},
   "skills": "skilly"
