@@ -430,6 +430,15 @@ Vzor (JSON nemá komentáře; vysvětlivky jsou pod ním):
   `rsync`, `scp`, `tar -C`, `unzip -d`, `awk -i inplace`, `sponge`, `ed`/`ex`/`vim -es`, `git -C … checkout`, nástroj
   `MultiEdit` a souborové nástroje MCP.
 
+### Od 0.27.1: smyčka `for` přes víc slov a git (Marek 14. 12. 2026)
+
+`for f in a.txt b.txt; do rm $f; done` v projektu v gitu prošel bez okna, i když `a.txt` a `b.txt` v gitu nebyly.
+Proměnná smyčky přes víc slov se bere jako vzor „společný adresář/*“ (kvůli místu: `/tmp`, scratchpad) a git pak
+posoudil všechny soubory adresáře místo položek smyčky. Od 0.27.1 git posuzuje přesně položky smyčky (všechny musí být
+sledované a čisté); místo se dál posuzuje podle vzoru. Platí jen pro slovo s proměnnou smyčky, `rm *` za smyčkou se
+posuzuje celé. Našel to test `for f in a b (projekt)` po přesunu `~/claude` do repa ai-agents. Testy: 5 nových v
+`tests/test-hooks.py` (bez opravy 3 selžou).
+
 ### Od 0.27.0: kratší pravidla, skill `delegace` a výtah pro claude.ai (Marek 13. 12. 2026)
 
 Marek: „A není to pro Clauda horší, že má tak obrovské pokyny … nezhoršuje se kvalita práce?“ Dokumentace Claude Code

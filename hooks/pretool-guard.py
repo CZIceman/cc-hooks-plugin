@@ -601,6 +601,8 @@ def reversible(p, remote=False, use_git=True):
             or re.match(r"^%s/\.claude/projects/[^/]+/memory(/|$)" % re.escape(home), p)
             or re.match(r"^%s/\.claude/jobs/[^/]+/tmp(/|$)" % re.escape(home), p)):
         return True
+    if p in APPROX:  # proměnná smyčky přes víc slov: v gitu musí být sledované a čisté všechny položky
+        return use_git and bool(APPROX[p]) and all(git_clean(x) for x in APPROX[p])
     return use_git and git_clean(p)
 
 def risky(p, remote=False, use_git=True):
@@ -837,11 +839,22 @@ def _abs(w, ecwd, remote):
     # Vzdálené cesty se neřeší přes symlinky tohoto stroje.
     return os.path.normpath(w) if remote else os.path.realpath(w)
 
+LOOP_ITEMS = {}  # proměnná smyčky přes víc slov -> ta slova (ve VARS je jen přibližný vzor „adresář/*“)
+APPROX = {}      # absolutní přibližná cesta -> přesné cesty položek smyčky (pro kontrolu gitem, 0.27.1)
+
 def real(w, ecwd, remote=False):
-    w = expand(w)
+    w0, w = w, expand(w)
     if "$" in w or "`" in w:
         return None  # neznámá proměnná: místo nelze určit
-    return _abs(w, ecwd, remote)
+    p = _abs(w, ecwd, remote)
+    APPROX.pop(p, None)  # platí jen pro slovo s proměnnou smyčky (`rm *` po smyčce se posuzuje celé)
+    for k, its in LOOP_ITEMS.items():
+        rx = r"\$\{%s\}|\$%s(?!\w)" % (k, k)
+        if p is not None and re.search(rx, w0):
+            # vzor „adresář/*“ zahrne i cizí soubory; git posoudí přesně položky smyčky
+            exact = [_abs(expand(re.sub(rx, lambda m, it=it: it, w0)), ecwd, remote) for it in its]
+            APPROX[p] = exact if all(exact) else []
+    return p
 
 def need_window(w, ecwd, remote):
     """Mazání/přepis cesty `w`: vrátí popis, když to má vyvolat okno (v datech a nejde vrátit), jinak None."""
@@ -980,9 +993,13 @@ def check(words, ecwd, remote):
                 pre = os.path.commonprefix(items) if len(items) > 1 else items[0]
                 if len(items) > 1:
                     pre = pre[:pre.rfind("/") + 1] + "*" if "/" in pre else "*"
+                    LOOP_ITEMS[words[1]] = items
+                else:
+                    LOOP_ITEMS.pop(words[1], None)
                 VARS[words[1]] = pre
             else:
                 VARS.pop(words[1], None)
+                LOOP_ITEMS.pop(words[1], None)
         return ecwd
     if words and words[0] in ("export", "local", "declare", "readonly"):
         for w in words[1:]:

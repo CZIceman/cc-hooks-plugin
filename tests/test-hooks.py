@@ -147,9 +147,12 @@ def _git(*a): subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t"
                              capture_output=True, check=True)
 _git("init", "-q"); open(_g + "/cisty.txt", "w").write("a\n"); open(_g + "/zmeneny.txt", "w").write("a\n")
 os.makedirs(_g + "/__pycache__"); open(_g + "/m.py", "w").write("x=1\n")
+os.makedirs(_g + "/cist"); open(_g + "/cist/c1.txt", "w").write("1\n"); open(_g + "/cist/c2.txt", "w").write("2\n")  # čistá podsložka (0.27.1)
+os.makedirs(_g + "/smis"); open(_g + "/smis/c1.txt", "w").write("1\n"); open(_g + "/smis/c2.txt", "w").write("2\n")
 _git("add", "."); _git("commit", "-q", "-m", "x")
 open(_g + "/zmeneny.txt", "a").write("b\n"); open(_g + "/necommitnuty.txt", "w").write("n\n")
 open(_g + "/__pycache__/m.cpython-314.pyc", "w").write("c")
+open(_g + "/smis/novy.txt", "w").write("n\n")  # smis/: sledované čisté c1, c2 + necommitnutý novy
 T += [
  ("pct exec: pracovní adresář agenta", pre("Bash", {"command": "pct exec 900 -- bash -c 'cd /srv/cfd/winglet/cfd; rm -f skripty/__pycache__/konv* skripty/a.pyc'"}), "allow"),
  ("ssh: rm v /srv/cfd po cd", pre("Bash", {"command": "ssh root@192.168.252.108 'cd /srv/cfd/profil_analyza && rm -f runs/*.pol'"}), "allow"),
@@ -165,6 +168,11 @@ T += [
  ("rm necommitnutého souboru", pre("Bash", {"command": f"rm {_g}/necommitnuty.txt"}), "ask"),
  ("rm glob čistých souborů (cd + glob)", pre("Bash", {"command": f"cd {_g} && rm m.p*"}), "allow"),
  ("rm glob s necommitnutým", pre("Bash", {"command": f"rm {_g}/*.txt"}), "ask"),
+ ("for přes víc slov: neexistující v čisté složce gitu (0.27.1)", pre("Bash", {"command": f"cd {_g} && for f in cist/a.txt cist/b.txt; do rm $f; done"}), "ask"),
+ ("for přes víc slov: čisté sledované v gitu (0.27.1)", pre("Bash", {"command": f"cd {_g} && for f in cist/c1.txt cist/c2.txt; do rm $f; done"}), "allow"),
+ ("for přes víc slov: jeden necommitnutý (0.27.1)", pre("Bash", {"command": f"cd {_g} && for f in cisty.txt necommitnuty.txt; do rm $f; done"}), "ask"),
+ ("rm * po smyčce se posuzuje celé (0.27.1)", pre("Bash", {"command": f"cd {_g}/smis && for f in c1.txt c2.txt; do rm $f; done; rm *"}), "ask"),
+ ("for přes víc slov: čisté vedle necommitnutého (0.27.1)", pre("Bash", {"command": f"cd {_g}/smis && for f in c1.txt c2.txt; do rm $f; done"}), "allow"),
  ("rm pycache v necommitnutém stavu", pre("Bash", {"command": f"rm -rf {_g}/__pycache__"}), "allow"),
  ("rm neexistující soubor v domově", pre("Bash", {"command": "rm ~/Dokumenty/x.pdf"}), "ask"),
  ("rm -rf /", pre("Bash", {"command": "rm -rf /"}), "ask"),
