@@ -1014,7 +1014,8 @@ def check(words, ecwd, remote):
     elif head == "codex" and codex_exec(args):
         LAUNCHES.append((model_volba(args, ("-m", "--model"), config=True), False))
     elif head == "agy" and args[:1] in (["plugin"], ["plugins"], ["mcp"]) and len(args) > 1 \
-            and args[1] in ("install", "uninstall", "import", "enable", "disable", "add", "remove"):
+            and args[1] in ("install", "uninstall", "import", "enable", "disable", "add", "remove") \
+            and not any(a in HELP for a in args):
         problems.append(f"změna pluginů nebo MCP serverů Antigravity (agy {args[0]} {args[1]})")
     elif head == "agy" and any(a in AGY_PRINT or a.split("=", 1)[0] in AGY_PRINT for a in args) \
             and not any(a in HELP for a in args):
@@ -1123,7 +1124,8 @@ def check(words, ecwd, remote):
         if head == "mv":
             for s in srcs:
                 sp = real(s, ecwd, remote)
-                if sp is not None and (protected(sp) or (not remote and any(under(r, sp) for r in PROTECT_ROOTS))):
+                if sp is not None and (protected(sp) or (not remote and any(under(r, sp) for r in PROTECT_ROOTS))
+                                       or os.path.basename(sp.rstrip("/")) == ".agents"):
                     problems.append(f"přesun nastavení Claude nebo klíčů ({sp})")
     elif head in ("sed", "perl") and any(re.match(r"^-[a-zA-Z]*i", a) or a.startswith("--in-place") for a in args):
         files = pos[1:] if head == "sed" and not any(a in ("-e", "-f") or a.startswith("--expression") for a in args) else pos

@@ -100,6 +100,28 @@ class AgyGuard(unittest.TestCase):
                          "deny")
         self.assertIsNone(self.guard("manage_task", Action="list"))
 
+    # ---------- kontrola oprav Codexem (13. 12. 2026) ----------
+    def test_filtr_hooks_json_bere_vsechny_hlidane_nastroje(self):
+        import re
+        matcher = json.loads((HOOKS.parent / "hooks.json").read_text())["marek-cc-hooks"]["PreToolUse"][0]["matcher"]
+        for nastroj in ("run_command", "write_file", "edit_file", "read_file", "manage_task"):
+            self.assertTrue(re.search(matcher, nastroj), nastroj)
+
+    def test_hook_allow_off_neblokuje_beznou_praci(self):
+        self.env["MAREK_HOOK_ALLOW"] = "off"
+        self.assertEqual(self.guard("run_command", CommandLine="echo ahoj"), {"decision": "allow"})
+
+    def test_relativni_vzor_tajemstvi(self):
+        dohoda = self.home / ".config" / "marek-hooks"
+        dohoda.mkdir(parents=True)
+        (dohoda / "tajne.txt").write_text("^tajny\\.txt$\n")
+        self.assertEqual(self.guard("read_file", Path="tajny.txt")["decision"], "deny")
+
+    def test_presun_agents_a_napoveda(self):
+        (self.home / "data" / ".agents").mkdir()
+        self.assertEqual(self.guard("run_command", CommandLine="mv .agents /tmp/x")["decision"], "deny")
+        self.assertEqual(self.guard("run_command", CommandLine="agy plugin install --help"), {"decision": "allow"})
+
     def test_ostatni_nastroje_bez_nazoru(self):
         self.assertIsNone(self.guard("search_web", query="x"))
         self.assertIsNone(self.guard("call_mcp_tool", ServerName="s", ToolName="t", Arguments={}))

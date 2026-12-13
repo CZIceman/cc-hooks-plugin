@@ -12,8 +12,10 @@ Ověřeno na agy 1.5.30 (13. 12. 2026, testovací plugin):
 - prázdný výstup ani pád hooku (exit 3) akci nezastaví. Proto: když strážce nedá rozhodnutí (pád, prázdný
   nebo vadný výstup), převodník akci zamítne; v Claude Code by v té situaci otevřel okno, tady by akce prošla
   (křížová kontrola Codexem 13. 12. 2026). Vadný vstup od agy (ne JSON) akci nezastaví.
-- Relativní cesty agy vztahuje k `cwd` události; hook ale běží v adresáři pluginu, proto se cesty převedou na
-  absolutní a strážce běží s cwd události.
+- Relativní cesty agy vztahuje k `cwd` události; hook ale běží v adresáři pluginu, proto strážce běží s cwd
+  události a cesta mu jde, jak ji agy poslal (vzory v tajne.txt tak vidí i původní zápis); neexistuje-li cwd,
+  převede se na absolutní.
+- Strážce se volá s MAREK_HOOK_ALLOW=on: mlčení strážce tu vždy znamená poruchu, ne „bez názoru“.
 - `manage_task` s akcí `send_input` posílá text do běžícího procesu (např. shellu): posoudí se jako příkaz.
 Přepis session (transcriptPath) má jiný tvar než u Claude, proto se strážci nepředává: okno „bez obsluhy“
 se tu nepočítá a riziko se vždy zamítne.
@@ -29,8 +31,10 @@ AGY_ASK = ("Rizikovou akci zastavil strážce marek-cc-hooks. Jednou větou Mark
 
 def cesta(a):
     """Cesta z argumentů agy jako absolutní (relativní k cwd události, ne k adresáři hooku)."""
-    p = os.path.expanduser(str(a.get("Path") or ""))
-    return os.path.join(CWD, p) if p and not os.path.isabs(p) and CWD else p
+    p = str(a.get("Path") or "")
+    if CWD_OK or not p or os.path.isabs(os.path.expanduser(p)) or not CWD:
+        return p
+    return os.path.join(CWD, os.path.expanduser(p))
 
 
 # nástroj Antigravity -> (nástroj Claude Code, převod argumentů)
@@ -57,22 +61,26 @@ d = json.load(sys.stdin)
 call = d.get("toolCall") or {}
 name, args = call.get("name") or "", call.get("args") or {}
 CWD = d.get("cwd") if isinstance(d.get("cwd"), str) else ""
+CWD_OK = bool(CWD) and os.path.isdir(CWD)
 if name not in NASTROJE or not isinstance(args, dict) or (name == "manage_task" and args.get("Action") != "send_input"):
     sys.exit(0)  # ostatní nástroje strážce nehodnotí: výchozí politika agy
 tool, prevod = NASTROJE[name]
 ws = d.get("workspacePaths") or []
 vstup = {"hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": prevod(args),
          "cwd": d.get("cwd") or "", "session_id": "agy-" + str(d.get("conversationId") or "x")}
-env = dict(os.environ, MAREK_HOOK_KLIENT="antigravity",
+env = dict(os.environ, MAREK_HOOK_KLIENT="antigravity", MAREK_HOOK_ALLOW="on",
            CLAUDE_PROJECT_DIR=(ws[0] if ws and isinstance(ws[0], str) else d.get("cwd") or ""))
 try:
     p = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "pretool-guard.py")],
                        input=json.dumps(vstup), env=env, capture_output=True, text=True, timeout=25,
-                       cwd=CWD if CWD and os.path.isdir(CWD) else None)
+                       cwd=CWD if CWD_OK else None)
     o = json.loads(p.stdout)["hookSpecificOutput"] if p.returncode == 0 else {}
-    rozhodnuti, duvod = o.get("permissionDecision"), o.get("permissionDecisionReason") or ""
+    rozhodnuti, duvod = o.get("permissionDecision"), str(o.get("permissionDecisionReason") or "")
+    novy = o.get("updatedInput", {}).get("command") if name == "run_command" and o.get("updatedInput") else None
+    if novy is not None and not isinstance(novy, str):
+        rozhodnuti = None  # vadný přepis příkazu = porucha
 except Exception:
-    rozhodnuti, duvod = None, ""
+    rozhodnuti, duvod, novy = None, "", None
 if rozhodnuti not in ("allow", "deny", "ask"):
     vystup("deny", AGY_ASK + "strážce akci nedokázal posoudit (příkaz se nepodařilo rozebrat nebo strážce selhal). "
            "Zkus ji zapsat jednodušeji.")
@@ -80,5 +88,4 @@ if rozhodnuti == "deny":
     vystup("deny", duvod)
 if rozhodnuti == "ask":
     vystup("deny", AGY_ASK + duvod)
-novy = (o.get("updatedInput") or {}).get("command") if name == "run_command" else None
-vystup("allow", "", {"CommandLine": novy} if isinstance(novy, str) else None)
+vystup("allow", "", {"CommandLine": novy} if novy is not None else None)
