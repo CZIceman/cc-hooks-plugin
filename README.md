@@ -31,7 +31,7 @@ Tři původní hooky jen vypíšou text (stdout jde do kontextu), vždy `exit 0`
 Skript `statusline/statusline.py` na stroje rozváží plugin hookem `statusline-start.py`
 (od 0.9.0). Ukazuje, kolik práce ještě zbývá:
 
-`Opus 5.5 · high │ ██░░░░░░░░ zbývá 78% │ ⧗ 12 min │ 5h zbývá 27% · 1:48 ⚠ dojde za 0:40 │ týden zbývá 69% · 2d 5h │ ~/claude │ master ±2 +1 ↑1 │ 📁 scratch`
+`Opus 5.5 · high │ ██░░░░░░░░ zbývá 78% │ ⧗ 12 min │ 5h zbývá 27% · 1:48 ⚠ dojde za 0:40 │ týden zbývá 69% · 2d 5h │ ~/ai-agents/claude │ master ±2 +1 ↑1 │ 📁 scratch`
 
 | Segment | Zdroj (stdin JSON Claude Code) | Pravidlo |
 |---|---|---|
@@ -403,9 +403,9 @@ Vzor (JSON nemá komentáře; vysvětlivky jsou pod ním):
 {
   "volne": ["haiku", "sonnet", "luna", "sol", "terra"],
   "dohody": [
-    {"id": "winglet", "projekt": "~/claude/Winglet", "ucel": "Přepočet variant", "modely": ["opus"], "nejvys": 6,
+    {"id": "winglet", "projekt": "~/ai-agents/claude/Winglet", "ucel": "Přepočet variant", "modely": ["opus"], "nejvys": 6,
      "plati_do": "2026-12-10"},
-    {"id": "uklid-baze", "projekt": "~/claude", "ucel": "Úklid poznámek báze", "modely": [], "workflow": true, "nejvys": 1},
+    {"id": "uklid-baze", "projekt": "~/ai-agents/claude", "ucel": "Úklid poznámek báze", "modely": [], "workflow": true, "nejvys": 1},
     {"id": "kontrola-astra", "ucel": "Křížová kontrola Codexem", "modely": ["astra"]}
   ]
 }
@@ -467,7 +467,7 @@ Marek: „Dílna je za mě obsolet. A je k ničemu. … dílnu bych úplně zru�
 
 ### Od 0.25.0: každý projekt má git, projekt sám vratnost nedokládá (Marek 13. 12. 2026)
 
-**Proč:** křížová kontrola Codexem (13. 12. 2026) ukázala, že strážce bral cestu ve složce projektu (`CLAUDE_PROJECT_DIR`, cwd) za vratnou i bez gitu: session spuštěná v `~/claude` by pustila `rm -rf ~/claude/<podprojekt>`. Marek: „git musí být pro každý projekt. Hotovo, tečka. … při první nějaké interakci se mě zeptá ten agent na git. A udělá init.“
+**Proč:** křížová kontrola Codexem (13. 12. 2026) ukázala, že strážce bral cestu ve složce projektu (`CLAUDE_PROJECT_DIR`, cwd) za vratnou i bez gitu: session spuštěná v `~/ai-agents/claude` by pustila `rm -rf ~/ai-agents/claude/<podprojekt>`. Marek: „git musí být pro každý projekt. Hotovo, tečka. … při první nějaké interakci se mě zeptá ten agent na git. A udělá init.“
 
 - `pretool-guard.py`, `reversible()`: složka projektu už není sama vratná; v projektu platí jen `git_clean` (sledované a čisté v gitu). Mazání nebo přepis necommitnutého souboru v projektu = okno (bez obsluhy, v Codexu a v agy `deny`). Dočasná místa (`/tmp`, scratchpad, `~/.cache`) beze změny.
 - Pravidla (`pravidla.txt`, `codex/AGENTS.md`, sekce Git): každý projekt má git; bez něj se agent při první práci zeptá a po Markově ano udělá `git init`.
@@ -517,7 +517,7 @@ Marek: „Dílna je za mě obsolet. A je k ničemu. … dílnu bych úplně zru�
 pak pošle pravidla postaru na výstup. Na výstupu zůstává jen připomínka po zhuštění.
 
 **Ověřeno 11. 12. 2026** (`claude -p --model haiku` bez nástrojů, kontrolní věta na konci souboru):
-hlavní session v `~/claude` i ve složce v `/tmp` odcitovala konec souboru; subagent taky (v jeho přepisu příloha
+hlavní session v `~/ai-agents/claude` i ve složce v `/tmp` odcitovala konec souboru; subagent taky (v jeho přepisu příloha
 `instructions` s celým souborem, 15 750 znaků); soubor přepsaný hookem SessionStart vidí už ta session, kterou hook
 spustil; po `/compact` se načte znovu z disku (nová verze). Codex (`codex exec`, hooky neschválené, tedy Failed)
 odcitoval z `~/.codex/AGENTS.md` odrážku o dočasných souborech i kontrolní větu na konci.
@@ -603,7 +603,7 @@ Strážce (hooky) OpenCode zatím nemá; rozhodnutí odložil Marek 11. 12. 2026
 ### Od 0.20.1: jeden seznam toho, co čeká na Markovo „ano“ (rozhodnutí Marka, 11. 12. 2026)
 
 `pravidla.txt` říkalo „nasazení … na ně se neptej“, paměť na notebooku „každé nasazení až po ano, i obecně“; model si
-musel pokaždé domýšlet, které platí (nález 14 auditu v `~/claude/unhobbling-audit/`). Sekce „Samostatná práce“ je nově
+musel pokaždé domýšlet, které platí (nález 14 auditu v `~/ai-agents/claude/unhobbling-audit/`). Sekce „Samostatná práce“ je nově
 „Samostatná práce a schválení“: schválené dokončit sám (technické detaily, kód, testy, commit, push); na „ano“ čeká jen
 šest druhů akcí (nasazení a zásah do běžícího systému nebo zařízení, změna techniky proti plánu, odstranění nebo přesun
 existujícího, výroba a generování, zápis výsledku měření, útrata); výslovně, co „ano“ není (otázka, nápad, „rozhodni“,
@@ -616,7 +616,7 @@ Codexu popisuje zadání od Claude podle 0.20.0 (cíl, HOTOVO, PŘI CHYBĚ).
 ### Od 0.20.0: méně předepsaného postupu podle Anthropicu (rozhodnutí Marka, 11. 12. 2026)
 
 Podklad: článek Anthropicu „Unhobbling agent harnesses“ (Lance Martin, 8. 12. 2026) a audit podle návodů `prompt-audit` a
-`harness-audit` ze skillu `claude-api` (zpráva a návrh: `~/claude/unhobbling-audit/`). Článek doporučuje vypustit kontroly po
+`harness-audit` ze skillu `claude-api` (zpráva a návrh: `~/ai-agents/claude/unhobbling-audit/`). Článek doporučuje vypustit kontroly po
 každém kroku, pevně předepsaný postup a povinné náležitosti delegace, protože současné modely je dělají samy nebo je
 harness dělá za ně; pojistky hranic a schválení zůstávají. Marek schválil bod 1 auditu (dohled a brána báze).
 

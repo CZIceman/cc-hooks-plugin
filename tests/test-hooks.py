@@ -19,7 +19,7 @@ def pre(tool, ti, sid="s1", **kw): return run("pretool-guard.py", {"tool_name": 
 # báze si odemknu nejdřív (jinak by brána zamítla vše)
 pre("mcp__claude_ai_Marek_Second_Brain__pravidla", {}, sid="s1")
 H = os.path.expanduser("~")
-PRJ = "/home/marek/claude/styblo"
+PRJ = "/home/marek/ai-agents/claude/styblo"
 T = [  # (popis, výsledek, očekávané)
  # čtení a běžná práce
  ("ls", pre("Bash", {"command": "ls -la ~"}), "allow"),
