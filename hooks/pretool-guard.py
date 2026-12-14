@@ -846,16 +846,30 @@ def real(w, ecwd, remote=False):
     if "$" in w or "`" in w:
         return None  # neznámá proměnná: místo nelze určit
     p = _abs(w, ecwd, remote)
-    if p is not None and approx_ref(w0):
-        APPROX.add(p)
+    if p is not None:
+        (APPROX.add if approx_ref(w0) else APPROX.discard)(p)  # `rm d/*` za smyčkou posoudí git celé
     return p
 
+def _ref(k, w):
+    return "$" + k in w or "${" + k in w  # bez regexu (hluboké vnoření: RecursionError); $fo navíc = jen okno navíc
+
 def approx_ref(w):
-    return any(re.search(r"\$\{?%s(?!\w)" % k, w) for k in APPROX_VARS)
+    return any(_ref(k, w) for k in APPROX_VARS)
+
+def mark_approx(k):
+    """k je přibližný vzor natrvalo (pořadí, podmínky a podshelly pojistka nesleduje); totéž každá proměnná,
+    které příkaz kdekoli přiřazuje hodnotu s k (prev=$f za `rm $prev`)."""
+    new = [k]
+    while new:
+        k = new.pop()
+        if k not in APPROX_VARS:
+            APPROX_VARS.add(k)
+            new += [m.group(1) for m in re.finditer(r"(?<![\w$-])([A-Za-z_]\w*)=(\S*)", cmd) if _ref(k, m.group(2))]
 
 def set_var(k, v):
     VARS[k] = expand(v)
-    (APPROX_VARS.add if approx_ref(v) else APPROX_VARS.discard)(k)  # g=$f přebírá přibližný vzor
+    if approx_ref(v):
+        mark_approx(k)  # g=$f přebírá přibližný vzor; jiné přiřazení ho nezruší
 
 def need_window(w, ecwd, remote):
     """Mazání/přepis cesty `w`: vrátí popis, když to má vyvolat okno (v datech a nejde vrátit), jinak None."""
@@ -981,9 +995,13 @@ def codex_exec(args):
 def check(words, ecwd, remote):
     """Jeden jednoduchý příkaz; vrátí nový efektivní cwd (cd)."""
     # přiřazení VAR=… na začátku
+    assigns = []
     while words and re.match(r"^[A-Za-z_]\w*=", words[0]):
-        set_var(*words[0].split("=", 1))
+        assigns.append(words[0].split("=", 1))
         words = words[1:]
+    if not words:  # `f=x rm $f`: přiřazení platí jen pro prostředí příkazu, $f se rozbalí ze staré hodnoty
+        for k, v in assigns:
+            set_var(k, v)
     # for VAR in SLOVA (0.15.1): proměnná smyčky = společný adresář slov + „*“ (např. data/*.csv -> data/*.csv),
     # aby `mv x $f` uvnitř smyčky šlo posoudit podle místa. Bez slov, se `$(…)`/`$` nebo `for ((…))` zůstane neznámá.
     if words and words[0] == "for":
@@ -994,10 +1012,10 @@ def check(words, ecwd, remote):
                 if len(items) > 1:
                     pre = pre[:pre.rfind("/") + 1] + "*" if "/" in pre else "*"
                 VARS[words[1]] = pre
-                (APPROX_VARS.add if len(items) > 1 else APPROX_VARS.discard)(words[1])
+                if len(items) > 1 or any(approx_ref(w) for w in words[3:]):
+                    mark_approx(words[1])  # i vnitřní `for g in "$f"`
             else:
                 VARS.pop(words[1], None)
-                APPROX_VARS.discard(words[1])
         return ecwd
     if words and words[0] in ("export", "local", "declare", "readonly"):
         for w in words[1:]:
@@ -1064,6 +1082,8 @@ def check(words, ecwd, remote):
         return ecwd
     if head == "cd":
         if args and args[0] != "-":
+            if approx_ref(args[0]):
+                return None  # cd do přibližného vzoru: cwd neznámé (0.27.1)
             return real(args[0], ecwd, remote)  # neznámý cíl = neznámé cwd (relativní cesty pak vyvolají okno)
         return "/home/~" if remote else home
 
@@ -1195,6 +1215,8 @@ try:
 except Exception:
     if re.search(r"\b(claude|codex|agy)\b", cmd):  # mohl by to být běh agenta: zavřít, ne pustit (0.18.0)
         out("deny", "Příkaz se nepodařilo rozebrat, spusť ho jednodušeji (agenta s výslovným --model / -m).")
+    if problems:  # riziko zjištěné před chybou neztratit (0.27.1)
+        out("ask", "Riziková akce: " + "; ".join(list(dict.fromkeys(problems))[:3]) + " (zbytek příkazu se nepodařilo rozebrat).")
     sys.exit(0)  # chyba skriptu: fail-open bez allow
 
 if LAUNCHES and EVENT == "PreToolUse":  # v PermissionRequest (Codex) už posouzeno, nepočítat dvakrát

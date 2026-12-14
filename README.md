@@ -434,13 +434,18 @@ Vzor (JSON nemá komentáře; vysvětlivky jsou pod ním):
 
 `for f in a.txt b.txt; do rm $f; done` v projektu v gitu prošel bez okna, i když `a.txt` a `b.txt` v gitu nebyly:
 proměnná smyčky přes víc slov se bere jako přibližný vzor „společný adresář/*“ a git posoudil všechny soubory
-adresáře. Od 0.27.1 se cesta z takového vzoru (i přes `g=$f`) posuzuje jen podle místa (`/tmp`, scratchpad, cache,
-`__pycache__`), git o ní nerozhoduje (`APPROX_VARS`, `APPROX`, `reversible`). Pojistka se tím může jen častěji
-zeptat, nikdy méně: smyčka přes víc čistých souborů v gitu teď vyvolá okno.
+adresáře. Od 0.27.1 se cesta z takového vzoru posuzuje jen podle místa (`/tmp`, scratchpad, cache,
+`__pycache__`), git o ní nerozhoduje (`APPROX_VARS`, `APPROX`, `reversible`). Přibližná je natrvalo i každá
+proměnná, které příkaz kdekoli přiřadí hodnotu s takovou proměnnou (`g=$f`, `prev=$f`, vnitřní `for g in "$f"`),
+bez ohledu na pořadí, podmínky a podshelly; `cd` do přibližného vzoru dělá cwd neznámé; `f=x rm $f` nemění `$f`.
+Pojistka se tím může jen častěji zeptat, nikdy méně: smyčka přes víc čistých souborů v gitu teď vyvolá okno.
+Když rozbor příkazu spadne (např. hluboké vnoření), riziko zjištěné do té doby vyvolá okno, místo aby se ztratilo.
 
 Proč tak málo: tři přesnější verze (git po položkách smyčky; posouzení příkazu pro každou hodnotu zvlášť;
 konzervativní varianta s rozpoznáním měněných proměnných) neprošly křížovou kontrolou (Antigravity Gemini 4 Neon
-9 nálezů, Gemini 4 Carbon 8, Codex GPT-6.3 Astra 12 regresí proti 0.27.0, ověřeno spuštěním pojistky). Napodobit
+9 nálezů, Gemini 4 Carbon 8, Codex GPT-6.3 Astra 12 regresí proti 0.27.0, ověřeno spuštěním pojistky). Druhá kontrola Astrou na této
+verzi našla 7 cest, jak git přesto rozhodl (odvozené proměnné, `cd`, podshell, podmínka), pád při hlubokém vnoření
+a zbytečné okno po `echo $f`; vše opraveno a v testech. Napodobit
 bash přesně se v pojistce nedaří; doložené případy jsou testy „(0.27.1)“ v `tests/test-hooks.py`.
 
 **Známé díry (stejné jako v 0.27.0, neopraveno; příklad = pojistka pustí bez okna):**
