@@ -434,15 +434,22 @@ Vzor (JSON nemá komentáře; vysvětlivky jsou pod ním):
 
 `for f in a.txt b.txt; do rm $f; done` v projektu v gitu prošel bez okna, i když `a.txt` a `b.txt` v gitu nebyly:
 proměnná smyčky přes víc slov se brala jako vzor „společný adresář/*“ a git posoudil všechny soubory adresáře. Od
-0.27.1 se příkaz se proměnnou smyčky posoudí pro každou hodnotu zvlášť, jak ho spustí bash (`loop_combos`), takže
-místo, git, chráněné soubory i přepis (`>`, `tee`, `cp`) se kontrolují na skutečných cestách. Totéž platí pro
-vnořené smyčky (všechny kombinace, nejvýš `LOOP_MAX` = 256, nad to proměnná platí za neznámou), `${f:-x}`, předání
-`g=$f` a `for b in $a …`. Přiřazení `f=…`, `for f;` bez `in` a `read f` hodnoty smyčky ruší. Po `cd` na různá místa
-ve smyčce je další cwd neznámé.
+0.27.1 se příkaz s proměnnou smyčky posoudí pro každou hodnotu zvlášť, jak ho spustí bash (`loop_combos`), takže
+místo, git, chráněné soubory i přepis (`>`, `tee`, `cp`) se kontrolují na skutečných cestách; vnořené smyčky po všech
+kombinacích (nejvýš `LOOP_MAX` = 256, nad to je slovo s proměnnou neznámé).
 
-První verze (přesné položky jen pro kontrolu gitem) neprošla křížovou kontrolou Antigravity Gemini 4 Neon: přiřazení
-po smyčce, vnořené smyčky, chráněný soubor ve smyčce, `while read`, `${f:-x}` a přepis přes `>` vracely allow;
-13 jeho nálezů je v `tests/test-hooks.py` (testy „(0.27.1)“, na první verzi 13 selže, bez opravy 10).
+Po hodnotách jen bezpečný případ, jinak je proměnná **neznámá** (okno, u přesměrování zamítnutí):
+- hodnoty musí být prostá slova: prázdná, s mezerou, globem (`*?[]`), `{a,b}`, `$` nebo `` ` `` = neznámá;
+- příkaz proměnnou nikde jinde nemění (`loop_unsafe`: přiřazení, `+=`, `[i]=`, `${x:=}`, `read`, `mapfile`, `unset`,
+  `declare`/`typeset`/`local`/`export`, `((…))`, `printf -v`, dvě smyčky téhož jména i ve vnořeném `bash -c`);
+- `g=$f` dělá z `g` neznámou; `cd $d` ve smyčce dělá další cwd neznámé; `${f:-x}` se bere jako hodnota smyčky;
+- `read`/`mapfile` už nepřeskočí kontrolu přesměrování (`> soubor`, `< tajné`); `cp`/`mv` s jediným slovem s neznámou
+  proměnnou (může se rozdělit na zdroj i cíl) = okno.
+
+Křížová kontrola: Antigravity Gemini 4 Neon (první verze, 9 nálezů) a Gemini 4 Carbon (druhá verze, 8 nálezů). Všechny
+doložené případy jsou testy „(0.27.1)“ v `tests/test-hooks.py` (39 testů): na druhé verzi jich 20 selže, na 0.27.0
+15 (část děr byla už předtím). Zbývá (známé, beze změny): jediná hodnota smyčky s globem (`for f in *.txt; do echo > $f`)
+se u přepisu posuzuje jako vzor, který jako soubor neexistuje.
 
 ### Od 0.27.0: kratší pravidla, skill `delegace` a výtah pro claude.ai (Marek 13. 12. 2026)
 

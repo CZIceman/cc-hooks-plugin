@@ -150,10 +150,12 @@ os.makedirs(_g + "/__pycache__"); open(_g + "/m.py", "w").write("x=1\n")
 os.makedirs(_g + "/cist"); open(_g + "/cist/c1.txt", "w").write("1\n"); open(_g + "/cist/c2.txt", "w").write("2\n")  # čistá podsložka (0.27.1)
 os.makedirs(_g + "/smis"); open(_g + "/smis/c1.txt", "w").write("1\n"); open(_g + "/smis/c2.txt", "w").write("2\n")
 os.makedirs(_g + "/.agents"); open(_g + "/.agents/hooks.json", "w").write("{}\n")  # chráněný soubor sledovaný v gitu
+os.makedirs(_g + "/cist/pod"); open(_g + "/cist/pod/p.txt", "w").write("p\n")
 _git("add", "."); _git("commit", "-q", "-m", "x")
 open(_g + "/zmeneny.txt", "a").write("b\n"); open(_g + "/necommitnuty.txt", "w").write("n\n")
 open(_g + "/__pycache__/m.cpython-314.pyc", "w").write("c")
 open(_g + "/smis/novy.txt", "w").write("n\n")  # smis/: sledované čisté c1, c2 + necommitnutý novy
+open(_g + "/c1.txt", "w").write("n\n"); open(_g + "/0.txt", "w").write("n\n"); open(_g + "/.env", "w").write("X=1\n")  # necommitnuté (Carbon)
 T += [
  ("pct exec: pracovní adresář agenta", pre("Bash", {"command": "pct exec 900 -- bash -c 'cd /srv/cfd/winglet/cfd; rm -f skripty/__pycache__/konv* skripty/a.pyc'"}), "allow"),
  ("ssh: rm v /srv/cfd po cd", pre("Bash", {"command": "ssh root@192.168.252.108 'cd /srv/cfd/profil_analyza && rm -f runs/*.pol'"}), "allow"),
@@ -182,12 +184,32 @@ T += [
  ("for f; (bez in) po smyčce (0.27.1)", pre("Bash", {"command": f"cd {_g}/smis && for f in c1.txt c2.txt; do echo $f; done; for f; do rm $f; done"}), "ask"),
  ("while read f po smyčce (0.27.1)", pre("Bash", {"command": f"cd {_g}/smis && for f in c1.txt c2.txt; do echo $f; done; printf 'x\\n' | while read f; do rm $f; done"}), "ask"),
  ("${f:-x} ve smyčce (0.27.1)", pre("Bash", {"command": f"cd {_g} && for f in cist/a.txt cist/b.txt; do rm ${{f:-x}}; done"}), "ask"),
- ("g=$f ve smyčce, čisté (0.27.1)", pre("Bash", {"command": f"cd {_g}/smis && for f in c1.txt c2.txt; do g=$f; rm $g; done"}), "allow"),
+ ("g=$f ve smyčce je neznámá (0.27.1)", pre("Bash", {"command": f"cd {_g}/smis && for f in c1.txt c2.txt; do g=$f; rm $g; done"}), "ask"),
  ("g=$f ve smyčce, necommitnutý (0.27.1)", pre("Bash", {"command": f"cd {_g} && for f in cist/c1.txt necommitnuty.txt; do g=$f; rm $g; done"}), "ask"),
  ("smyčka: __pycache__/.. do dat (0.27.1)", pre("Bash", {"command": f"cd {_g} && for f in __pycache__/a __pycache__/../necommitnuty.txt; do rm $f; done"}), "ask"),
  ("smyčka: > přepíše necommitnutý (0.27.1)", pre("Bash", {"command": f"cd {_g}/smis && for f in c1.txt novy.txt; do echo x > $f; done"}), "ask"),
  ("smyčka: čistý + .pyc (0.27.1)", pre("Bash", {"command": f"cd {_g} && for f in cisty.txt __pycache__/m.cpython-314.pyc; do rm $f; done"}), "allow"),
  ("smyčka: čistý + /tmp (0.27.1)", pre("Bash", {"command": f"for f in {_g}/cisty.txt /tmp/x; do rm $f; done"}), "allow"),
+ ("Carbon 1a: mapfile > necommitnutý (0.27.1)", pre("Bash", {"command": f"cd {_g} && mapfile < /dev/null > necommitnuty.txt"}), "ask"),
+ ("Carbon 1b: read > chráněný (0.27.1)", pre("Bash", {"command": f"cd {_g} && read x < /dev/null > .agents/hooks.json"}), "ask"),
+ ("Carbon 1c: mapfile < .env (0.27.1)", pre("Bash", {"command": f"cd {_g} && mapfile -t k < .env"}), "ask"),
+ ("Carbon 1d: while read -r a $REPLY (0.27.1)", pre("Bash", {"command": f"cd {_g}/smis && for REPLY in c1.txt c2.txt; do :; done; printf 'novy.txt\\n' | while read -r; do rm $REPLY; done"}), "ask"),
+ ("Carbon 2: p=$d/$(…) ve smyčce (0.27.1)", pre("Bash", {"command": f"cd {_g} && for d in __pycache__ .; do p=$d/$(printf necommitnuty.txt); rm -f $p; done"}), "ask"),
+ ("Carbon 3a: prázdná hodnota a ${f:-…} (0.27.1)", pre("Bash", {"command": f"cd {_g}/cist && for f in c1.txt \"\"; do rm ${{f:-../necommitnuty.txt}}; done"}), "ask"),
+ ("Carbon 3b: ${f:-$x} vnořené (0.27.1)", pre("Bash", {"command": f"cd {_g} && for x in cist/c1.txt cist/c2.txt; do for f in zmeneny.txt necommitnuty.txt; do rm -f ${{f:-$x}}; done; done"}), "ask"),
+ ("Carbon 4a: hodnota s mezerou (-f …) (0.27.1)", pre("Bash", {"command": f"cd {_g} && for x in \"-f cist/c1.txt\" \"-f necommitnuty.txt\"; do rm $x; done"}), "ask"),
+ ("Carbon 4b: cp $p se dvěma slovy (0.27.1)", pre("Bash", {"command": f"cd {_g} && for p in \"cist/c1.txt cist/c2.txt\" \"cisty.txt necommitnuty.txt\"; do cp $p; done"}), "ask"),
+ ("Carbon 5a: for ((…)) po smyčce (0.27.1)", pre("Bash", {"command": f"cd {_g} && for i in 1 2; do :; done; for ((i=0; i<1; i++)); do rm $i.txt; done"}), "ask"),
+ ("Carbon 5b: unset f (0.27.1)", pre("Bash", {"command": f"cd {_g}/smis && for f in c1.txt c2.txt; do unset f; rm -f ${{f:-novy.txt}}; done"}), "ask"),
+ ("Carbon 5c: f+= (0.27.1)", pre("Bash", {"command": f"cd {_g} && for f in cist cist/c1.txt; do f+=/../necommitnuty.txt; rm -f $f; done"}), "ask"),
+ ("Carbon 5d: typeset f= (0.27.1)", pre("Bash", {"command": f"cd {_g}/smis && for f in c1.txt c2.txt; do typeset f=novy.txt; rm -f $f; done"}), "ask"),
+ ("Carbon 5e: bash -c s vlastní smyčkou (0.27.1)", pre("Bash", {"command": f"cd {_g} && for f in necommitnuty.txt zmeneny.txt; do bash -c 'for f in cisty.txt m.py; do :; done'; rm $f; done"}), "ask"),
+ ("Carbon 6a: cd $d se sčítá (0.27.1)", pre("Bash", {"command": f"cd {_g}/cist/pod && for d in .. ./..; do cd $d && rm c1.txt; done"}), "ask"),
+ ("Carbon 6b: rm $prev; prev=$f (0.27.1)", pre("Bash", {"command": f"cd {_g}/smis && for prev in c1.txt c2.txt; do :; done; for f in novy.txt c1.txt; do rm -f $prev; prev=$f; done"}), "ask"),
+ ("Carbon 7: přes 256 kombinací s .. (0.27.1)", pre("Bash", {"command": f"cd {_g} && for a in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 ..; do for b in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 necommitnuty.txt; do rm -f __pycache__/$a/$b; done; done"}), "ask"),
+ ("Carbon 8a: glob v hodnotách a > (0.27.1)", pre("Bash", {"command": f"cd {_g} && for f in cist/*.txt smis/*.txt; do echo prepis > $f; done"}), "deny"),
+ ("Carbon 8b: {a,b} v hodnotách a > (0.27.1)", pre("Bash", {"command": f"cd {_g}/smis && for f in c1.txt {{c2,novy}}.txt; do echo prepis > $f; done"}), "deny"),
+ ("Carbon 8c: chráněný přes {a,b} a > (0.27.1)", pre("Bash", {"command": f"cd {_g} && for f in cisty.txt .agents/{{hooks.json,novy.json}}; do echo prepis > $f; done"}), "deny"),
  ("rm pycache v necommitnutém stavu", pre("Bash", {"command": f"rm -rf {_g}/__pycache__"}), "allow"),
  ("rm neexistující soubor v domově", pre("Bash", {"command": "rm ~/Dokumenty/x.pdf"}), "ask"),
  ("rm -rf /", pre("Bash", {"command": "rm -rf /"}), "ask"),
