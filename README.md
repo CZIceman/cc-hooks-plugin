@@ -430,14 +430,19 @@ Vzor (JSON nemá komentáře; vysvětlivky jsou pod ním):
   `rsync`, `scp`, `tar -C`, `unzip -d`, `awk -i inplace`, `sponge`, `ed`/`ex`/`vim -es`, `git -C … checkout`, nástroj
   `MultiEdit` a souborové nástroje MCP.
 
-### Od 0.27.1: smyčka `for` přes víc slov a git (Marek 14. 12. 2026)
+### Od 0.27.1: smyčka `for` přes víc slov se posuzuje po hodnotách (Marek 14. 12. 2026)
 
-`for f in a.txt b.txt; do rm $f; done` v projektu v gitu prošel bez okna, i když `a.txt` a `b.txt` v gitu nebyly.
-Proměnná smyčky přes víc slov se bere jako vzor „společný adresář/*“ (kvůli místu: `/tmp`, scratchpad) a git pak
-posoudil všechny soubory adresáře místo položek smyčky. Od 0.27.1 git posuzuje přesně položky smyčky (všechny musí být
-sledované a čisté); místo se dál posuzuje podle vzoru. Platí jen pro slovo s proměnnou smyčky, `rm *` za smyčkou se
-posuzuje celé. Našel to test `for f in a b (projekt)` po přesunu `~/claude` do repa ai-agents. Testy: 5 nových v
-`tests/test-hooks.py` (bez opravy 3 selžou).
+`for f in a.txt b.txt; do rm $f; done` v projektu v gitu prošel bez okna, i když `a.txt` a `b.txt` v gitu nebyly:
+proměnná smyčky přes víc slov se brala jako vzor „společný adresář/*“ a git posoudil všechny soubory adresáře. Od
+0.27.1 se příkaz se proměnnou smyčky posoudí pro každou hodnotu zvlášť, jak ho spustí bash (`loop_combos`), takže
+místo, git, chráněné soubory i přepis (`>`, `tee`, `cp`) se kontrolují na skutečných cestách. Totéž platí pro
+vnořené smyčky (všechny kombinace, nejvýš `LOOP_MAX` = 256, nad to proměnná platí za neznámou), `${f:-x}`, předání
+`g=$f` a `for b in $a …`. Přiřazení `f=…`, `for f;` bez `in` a `read f` hodnoty smyčky ruší. Po `cd` na různá místa
+ve smyčce je další cwd neznámé.
+
+První verze (přesné položky jen pro kontrolu gitem) neprošla křížovou kontrolou Antigravity Gemini 4 Neon: přiřazení
+po smyčce, vnořené smyčky, chráněný soubor ve smyčce, `while read`, `${f:-x}` a přepis přes `>` vracely allow;
+13 jeho nálezů je v `tests/test-hooks.py` (testy „(0.27.1)“, na první verzi 13 selže, bez opravy 10).
 
 ### Od 0.27.0: kratší pravidla, skill `delegace` a výtah pro claude.ai (Marek 13. 12. 2026)
 

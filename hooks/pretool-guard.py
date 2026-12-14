@@ -601,8 +601,6 @@ def reversible(p, remote=False, use_git=True):
             or re.match(r"^%s/\.claude/projects/[^/]+/memory(/|$)" % re.escape(home), p)
             or re.match(r"^%s/\.claude/jobs/[^/]+/tmp(/|$)" % re.escape(home), p)):
         return True
-    if p in APPROX:  # proměnná smyčky přes víc slov: v gitu musí být sledované a čisté všechny položky
-        return use_git and bool(APPROX[p]) and all(git_clean(x) for x in APPROX[p])
     return use_git and git_clean(p)
 
 def risky(p, remote=False, use_git=True):
@@ -839,22 +837,11 @@ def _abs(w, ecwd, remote):
     # Vzdálené cesty se neřeší přes symlinky tohoto stroje.
     return os.path.normpath(w) if remote else os.path.realpath(w)
 
-LOOP_ITEMS = {}  # proměnná smyčky přes víc slov -> ta slova (ve VARS je jen přibližný vzor „adresář/*“)
-APPROX = {}      # absolutní přibližná cesta -> přesné cesty položek smyčky (pro kontrolu gitem, 0.27.1)
-
 def real(w, ecwd, remote=False):
-    w0, w = w, expand(w)
+    w = expand(w)
     if "$" in w or "`" in w:
         return None  # neznámá proměnná: místo nelze určit
-    p = _abs(w, ecwd, remote)
-    APPROX.pop(p, None)  # platí jen pro slovo s proměnnou smyčky (`rm *` po smyčce se posuzuje celé)
-    for k, its in LOOP_ITEMS.items():
-        rx = r"\$\{%s\}|\$%s(?!\w)" % (k, k)
-        if p is not None and re.search(rx, w0):
-            # vzor „adresář/*“ zahrne i cizí soubory; git posoudí přesně položky smyčky
-            exact = [_abs(expand(re.sub(rx, lambda m, it=it: it, w0)), ecwd, remote) for it in its]
-            APPROX[p] = exact if all(exact) else []
-    return p
+    return _abs(w, ecwd, remote)
 
 def need_window(w, ecwd, remote):
     """Mazání/přepis cesty `w`: vrátí popis, když to má vyvolat okno (v datech a nejde vrátit), jinak None."""
@@ -977,36 +964,84 @@ def codex_exec(args):
     return False
 
 
+LOOP_ITEMS = {}  # proměnná smyčky přes víc slov -> její hodnoty (0.27.1)
+LOOP_MAX = 256   # víc kombinací hodnot se neposuzuje po jedné: proměnná pak platí za neznámou
+
+def _loop_rx(k):
+    return r"\$\{%s(?::?-[^}$`]*)?\}|\$%s(?!\w)" % (k, k)
+
+def loop_combos(words):
+    """Slova s proměnnými smyček -> seznam příkazů, jeden pro každou kombinaci hodnot (jak je spustí bash).
+    None = žádná proměnná smyčky; příliš mnoho kombinací = proměnné nahradí neznámá ($__MNOHO__)."""
+    used = [(k, its, _loop_rx(k)) for k, its in LOOP_ITEMS.items() if any(re.search(_loop_rx(k), w) for w in words)]
+    if not used:
+        return None
+    n = 1
+    for _, its, _ in used:
+        n *= len(its)
+    if n > LOOP_MAX:
+        ws = list(words)
+        for _, _, rx in used:
+            ws = [re.sub(rx, "$__MNOHO__", w) for w in ws]
+        return [ws]
+    combos = [list(words)]
+    for _, its, rx in used:
+        combos = [[re.sub(rx, lambda m, it=it: it, w) for w in ws] for ws in combos for it in its]
+    return combos
+
+def set_var(k, v):
+    """VAR=hodnota; s proměnnou smyčky (g=$f) má VAR tytéž možné hodnoty."""
+    vals = [expand(x) for ws in (loop_combos([v]) or [[v]]) for x in ws]
+    LOOP_ITEMS.pop(k, None)
+    if len(vals) > 1 and not any("$" in x or "`" in x for x in vals):
+        LOOP_ITEMS[k] = vals
+        VARS.pop(k, None)  # tvar, který rozbalení po hodnotách nezná (${f%x}), zůstane neznámý
+    else:
+        VARS[k] = vals[0]
+
 def check(words, ecwd, remote):
     """Jeden jednoduchý příkaz; vrátí nový efektivní cwd (cd)."""
     # přiřazení VAR=… na začátku
     while words and re.match(r"^[A-Za-z_]\w*=", words[0]):
         k, v = words[0].split("=", 1)
-        VARS[k] = expand(v)
+        set_var(k, v)
         words = words[1:]
-    # for VAR in SLOVA (0.15.1): proměnná smyčky = společný adresář slov + „*“ (např. data/*.csv -> data/*.csv),
-    # aby `mv x $f` uvnitř smyčky šlo posoudit podle místa. Bez slov, se `$(…)`/`$` nebo `for ((…))` zůstane neznámá.
+    # for VAR in SLOVA: jedno slovo = hodnota proměnné (i glob data/*.csv, ten posoudí místo i git celý);
+    # víc slov (0.27.1) = příkazy uvnitř smyčky se posoudí pro každou hodnotu zvlášť (loop_combos). Bez slov,
+    # se `$(…)`/`$`, `for VAR;` (bez in) nebo `for ((…))` zůstane proměnná neznámá.
     if words and words[0] == "for":
-        if len(words) >= 4 and re.match(r"^[A-Za-z_]\w*$", words[1]) and words[2] == "in":
-            items = [expand(w) for w in words[3:]]
+        if len(words) >= 2 and re.match(r"^[A-Za-z_]\w*$", words[1]):
+            k = words[1]
+            items = []
+            if len(words) >= 4 and words[2] == "in":
+                items = [expand(x) for w in words[3:] for ws in (loop_combos([w]) or [[w]]) for x in ws]
+            LOOP_ITEMS.pop(k, None)
+            VARS.pop(k, None)
             if items and not any("$" in w or "`" in w for w in items):
-                pre = os.path.commonprefix(items) if len(items) > 1 else items[0]
                 if len(items) > 1:
-                    pre = pre[:pre.rfind("/") + 1] + "*" if "/" in pre else "*"
-                    LOOP_ITEMS[words[1]] = items
+                    LOOP_ITEMS[k] = items
                 else:
-                    LOOP_ITEMS.pop(words[1], None)
-                VARS[words[1]] = pre
-            else:
-                VARS.pop(words[1], None)
-                LOOP_ITEMS.pop(words[1], None)
+                    VARS[k] = items[0]
         return ecwd
     if words and words[0] in ("export", "local", "declare", "readonly"):
         for w in words[1:]:
             if re.match(r"^[A-Za-z_]\w*=", w):
-                k, v = w.split("=", 1)
-                VARS[k] = expand(v)
+                set_var(*w.split("=", 1))
         return ecwd
+    if words and words[0] in ("read", "mapfile", "readarray"):  # proměnné naplní vstup: neznámé
+        for w in words[1:]:
+            if re.match(r"^[A-Za-z_]\w*$", w):
+                LOOP_ITEMS.pop(w, None)
+                VARS.pop(w, None)
+        return ecwd
+    combos = loop_combos(words)
+    if combos is not None:
+        ends = {_check(ws, ecwd, remote) for ws in combos}
+        return ends.pop() if len(ends) == 1 else None  # cd na různá místa: cwd dál neznámé
+    return _check(words, ecwd, remote)
+
+
+def _check(words, ecwd, remote):
     # obaly: sudo, timeout 10, env A=b, xargs …
     stdin_targets = False
     while words and words[0] in WRAP_OPT:

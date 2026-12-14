@@ -149,6 +149,7 @@ _git("init", "-q"); open(_g + "/cisty.txt", "w").write("a\n"); open(_g + "/zmene
 os.makedirs(_g + "/__pycache__"); open(_g + "/m.py", "w").write("x=1\n")
 os.makedirs(_g + "/cist"); open(_g + "/cist/c1.txt", "w").write("1\n"); open(_g + "/cist/c2.txt", "w").write("2\n")  # čistá podsložka (0.27.1)
 os.makedirs(_g + "/smis"); open(_g + "/smis/c1.txt", "w").write("1\n"); open(_g + "/smis/c2.txt", "w").write("2\n")
+os.makedirs(_g + "/.agents"); open(_g + "/.agents/hooks.json", "w").write("{}\n")  # chráněný soubor sledovaný v gitu
 _git("add", "."); _git("commit", "-q", "-m", "x")
 open(_g + "/zmeneny.txt", "a").write("b\n"); open(_g + "/necommitnuty.txt", "w").write("n\n")
 open(_g + "/__pycache__/m.cpython-314.pyc", "w").write("c")
@@ -168,11 +169,25 @@ T += [
  ("rm necommitnutého souboru", pre("Bash", {"command": f"rm {_g}/necommitnuty.txt"}), "ask"),
  ("rm glob čistých souborů (cd + glob)", pre("Bash", {"command": f"cd {_g} && rm m.p*"}), "allow"),
  ("rm glob s necommitnutým", pre("Bash", {"command": f"rm {_g}/*.txt"}), "ask"),
- ("for přes víc slov: neexistující v čisté složce gitu (0.27.1)", pre("Bash", {"command": f"cd {_g} && for f in cist/a.txt cist/b.txt; do rm $f; done"}), "ask"),
- ("for přes víc slov: čisté sledované v gitu (0.27.1)", pre("Bash", {"command": f"cd {_g} && for f in cist/c1.txt cist/c2.txt; do rm $f; done"}), "allow"),
+ ("for přes víc slov: neexistující v čisté složce (0.27.1)", pre("Bash", {"command": f"cd {_g} && for f in cist/a.txt cist/b.txt; do rm $f; done"}), "ask"),
+ ("for přes víc slov: čisté sledované (0.27.1)", pre("Bash", {"command": f"cd {_g} && for f in cist/c1.txt cist/c2.txt; do rm $f; done"}), "allow"),
  ("for přes víc slov: jeden necommitnutý (0.27.1)", pre("Bash", {"command": f"cd {_g} && for f in cisty.txt necommitnuty.txt; do rm $f; done"}), "ask"),
  ("rm * po smyčce se posuzuje celé (0.27.1)", pre("Bash", {"command": f"cd {_g}/smis && for f in c1.txt c2.txt; do rm $f; done; rm *"}), "ask"),
- ("for přes víc slov: čisté vedle necommitnutého (0.27.1)", pre("Bash", {"command": f"cd {_g}/smis && for f in c1.txt c2.txt; do rm $f; done"}), "allow"),
+ ("for: čisté vedle necommitnutého (0.27.1)", pre("Bash", {"command": f"cd {_g}/smis && for f in c1.txt c2.txt; do rm $f; done"}), "allow"),
+ ("for, pak f=jiný a rm $f (0.27.1)", pre("Bash", {"command": f"cd {_g}/smis && for f in c1.txt c2.txt; do echo $f; done; f=novy.txt; rm $f"}), "ask"),
+ ("f=jiný uvnitř smyčky (0.27.1)", pre("Bash", {"command": f"cd {_g}/smis && for f in c1.txt c2.txt; do f=novy.txt; rm $f; done"}), "ask"),
+ ("vnořené smyčky s necommitnutým (0.27.1)", pre("Bash", {"command": f"cd {_g} && for d in . cist; do for f in c1.txt c2.txt; do rm $d/$f; done; done"}), "ask"),
+ ("vnořené smyčky čisté (obrácené pořadí) (0.27.1)", pre("Bash", {"command": f"cd {_g} && for f in c1.txt c2.txt; do for d in cist smis; do rm $d/$f; done; done"}), "allow"),
+ ("chráněný soubor ve smyčce (0.27.1)", pre("Bash", {"command": f"cd {_g} && for f in cisty.txt .agents/hooks.json; do rm $f; done"}), "ask"),
+ ("for f; (bez in) po smyčce (0.27.1)", pre("Bash", {"command": f"cd {_g}/smis && for f in c1.txt c2.txt; do echo $f; done; for f; do rm $f; done"}), "ask"),
+ ("while read f po smyčce (0.27.1)", pre("Bash", {"command": f"cd {_g}/smis && for f in c1.txt c2.txt; do echo $f; done; printf 'x\\n' | while read f; do rm $f; done"}), "ask"),
+ ("${f:-x} ve smyčce (0.27.1)", pre("Bash", {"command": f"cd {_g} && for f in cist/a.txt cist/b.txt; do rm ${{f:-x}}; done"}), "ask"),
+ ("g=$f ve smyčce, čisté (0.27.1)", pre("Bash", {"command": f"cd {_g}/smis && for f in c1.txt c2.txt; do g=$f; rm $g; done"}), "allow"),
+ ("g=$f ve smyčce, necommitnutý (0.27.1)", pre("Bash", {"command": f"cd {_g} && for f in cist/c1.txt necommitnuty.txt; do g=$f; rm $g; done"}), "ask"),
+ ("smyčka: __pycache__/.. do dat (0.27.1)", pre("Bash", {"command": f"cd {_g} && for f in __pycache__/a __pycache__/../necommitnuty.txt; do rm $f; done"}), "ask"),
+ ("smyčka: > přepíše necommitnutý (0.27.1)", pre("Bash", {"command": f"cd {_g}/smis && for f in c1.txt novy.txt; do echo x > $f; done"}), "ask"),
+ ("smyčka: čistý + .pyc (0.27.1)", pre("Bash", {"command": f"cd {_g} && for f in cisty.txt __pycache__/m.cpython-314.pyc; do rm $f; done"}), "allow"),
+ ("smyčka: čistý + /tmp (0.27.1)", pre("Bash", {"command": f"for f in {_g}/cisty.txt /tmp/x; do rm $f; done"}), "allow"),
  ("rm pycache v necommitnutém stavu", pre("Bash", {"command": f"rm -rf {_g}/__pycache__"}), "allow"),
  ("rm neexistující soubor v domově", pre("Bash", {"command": "rm ~/Dokumenty/x.pdf"}), "ask"),
  ("rm -rf /", pre("Bash", {"command": "rm -rf /"}), "ask"),
