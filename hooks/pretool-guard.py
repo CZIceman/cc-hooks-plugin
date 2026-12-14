@@ -601,7 +601,8 @@ def reversible(p, remote=False, use_git=True):
             or re.match(r"^%s/\.claude/projects/[^/]+/memory(/|$)" % re.escape(home), p)
             or re.match(r"^%s/\.claude/jobs/[^/]+/tmp(/|$)" % re.escape(home), p)):
         return True
-    return use_git and git_clean(p)
+    # vzor ze smyčky přes víc slov (for f in a b -> „*“) zahrne i cizí soubory: git o něm nerozhoduje (0.27.1)
+    return use_git and p not in APPROX and git_clean(p)
 
 def risky(p, remote=False, use_git=True):
     """Okno jen když cesta leží v datovém úložišti A NEJDE VRÁTIT."""
@@ -837,11 +838,24 @@ def _abs(w, ecwd, remote):
     # Vzdálené cesty se neřeší přes symlinky tohoto stroje.
     return os.path.normpath(w) if remote else os.path.realpath(w)
 
+APPROX_VARS = set()  # proměnné smyčky přes víc slov: ve VARS je jen přibližný vzor
+APPROX = set()       # cesty vypočtené z takového vzoru
+
 def real(w, ecwd, remote=False):
-    w = expand(w)
+    w0, w = w, expand(w)
     if "$" in w or "`" in w:
         return None  # neznámá proměnná: místo nelze určit
-    return _abs(w, ecwd, remote)
+    p = _abs(w, ecwd, remote)
+    if p is not None and approx_ref(w0):
+        APPROX.add(p)
+    return p
+
+def approx_ref(w):
+    return any(re.search(r"\$\{?%s(?!\w)" % k, w) for k in APPROX_VARS)
+
+def set_var(k, v):
+    VARS[k] = expand(v)
+    (APPROX_VARS.add if approx_ref(v) else APPROX_VARS.discard)(k)  # g=$f přebírá přibližný vzor
 
 def need_window(w, ecwd, remote):
     """Mazání/přepis cesty `w`: vrátí popis, když to má vyvolat okno (v datech a nejde vrátit), jinak None."""
@@ -964,106 +978,32 @@ def codex_exec(args):
     return False
 
 
-LOOP_ITEMS = {}  # proměnná smyčky přes víc slov -> její hodnoty (0.27.1)
-LOOP_MAX = 256   # víc kombinací hodnot se neposuzuje po jedné: slovo s proměnnou pak platí za neznámé
-_MODIFIED = None
-
-def loop_unsafe():
-    """Jména, která příkaz kdekoli mění (přiřazení, +=, [i]=, ${x:=}, read, unset, declare…, ((…)), printf -v,
-    víc smyček téhož jména i ve vnořeném bash -c). Taková proměnná smyčky se po hodnotách neposuzuje: pořadí
-    a vnoření příkazů pojistka nesleduje, proto je neznámá (0.27.1, křížová kontrola Antigravity Carbon)."""
-    global _MODIFIED
-    if _MODIFIED is None:
-        c, m = cmd, set()
-        m.update(x.group(1) for x in re.finditer(r"(?<![\w$\-{])([A-Za-z_]\w*)(\+?=|\[)", c))
-        m.update(x.group(1) for x in re.finditer(r"\$\{([A-Za-z_]\w*):?=", c))
-        m.update(re.findall(r"\bprintf\s+-v\s*([A-Za-z_]\w*)", c))
-        for x in re.finditer(r"\b(?:read|unset|mapfile|readarray|typeset|declare|local|export|readonly|getopts|let)"
-                             r"\b([^;&|\n]*)|\(\(([^)]*)\)\)", c):
-            m.update(re.findall(r"(?<![\w$/.\-])([A-Za-z_]\w*)", x.group(1) or x.group(2) or ""))
-        heads = re.findall(r"\bfor\s+([A-Za-z_]\w*)\b", c)
-        m.update(k for k in heads if heads.count(k) > 1)
-        m.update(("REPLY", "MAPFILE"))
-        _MODIFIED = m
-    return _MODIFIED
-
-def _loop_rx(k):
-    return r"\$\{%s(?::?-[^}]*)?\}|\$%s(?!\w)" % (k, k)
-
-def loop_combos(words):
-    """Slova s proměnnými smyček -> seznam příkazů, jeden pro každou kombinaci hodnot (jak je spustí bash).
-    None = žádná proměnná smyčky; příliš mnoho kombinací = slova s nimi nahradí neznámá ($__MNOHO__)."""
-    used = [(k, its, _loop_rx(k)) for k, its in LOOP_ITEMS.items() if any(re.search(_loop_rx(k), w) for w in words)]
-    if not used:
-        return None
-    n = 1
-    for _, its, _ in used:
-        n *= len(its)
-    if n > LOOP_MAX:
-        return [["$__MNOHO__" if any(re.search(rx, w) for _, _, rx in used) else w for w in words]]
-    combos = [list(words)]
-    for _, its, rx in used:
-        combos = [[re.sub(rx, lambda m, it=it: it, w) for w in ws] for ws in combos for it in its]
-    return combos
-
-def set_var(k, v):
-    """VAR=hodnota; hodnota s proměnnou smyčky (g=$f) = neznámá."""
-    LOOP_ITEMS.pop(k, None)
-    if loop_combos([v]) is not None:
-        VARS.pop(k, None)
-    else:
-        VARS[k] = expand(v)
-
-def _ok_item(w):
-    # hodnota smyčky, kterou bash použije jako jedno slovo beze změny (bez dělení, globu, {a,b} a prázdné)
-    return bool(w) and not re.search(r"[\s*?\[\]{}$`]", w)
-
 def check(words, ecwd, remote):
     """Jeden jednoduchý příkaz; vrátí nový efektivní cwd (cd)."""
     # přiřazení VAR=… na začátku
     while words and re.match(r"^[A-Za-z_]\w*=", words[0]):
-        k, v = words[0].split("=", 1)
-        set_var(k, v)
+        set_var(*words[0].split("=", 1))
         words = words[1:]
-    # for VAR in SLOVA: jedno slovo = hodnota proměnné (i glob data/*.csv, ten posoudí místo i git celý);
-    # víc slov (0.27.1) = příkazy uvnitř smyčky se posoudí pro každou hodnotu zvlášť (loop_combos), jen když
-    # jsou hodnoty prostá slova a proměnnou příkaz jinde nemění (loop_unsafe). Jinak, se `$(…)`/`$`,
-    # `for VAR;` (bez in) nebo `for ((…))` zůstane proměnná neznámá.
+    # for VAR in SLOVA (0.15.1): proměnná smyčky = společný adresář slov + „*“ (např. data/*.csv -> data/*.csv),
+    # aby `mv x $f` uvnitř smyčky šlo posoudit podle místa. Bez slov, se `$(…)`/`$` nebo `for ((…))` zůstane neznámá.
     if words and words[0] == "for":
-        if len(words) >= 2 and re.match(r"^[A-Za-z_]\w*$", words[1]):
-            k = words[1]
-            items = []
-            if len(words) >= 4 and words[2] == "in":
-                items = [expand(w) for w in words[3:]]
-            LOOP_ITEMS.pop(k, None)
-            VARS.pop(k, None)
-            if k not in loop_unsafe() and items and not any("$" in w or "`" in w for w in items):
-                if len(items) == 1:
-                    VARS[k] = items[0]
-                elif all(_ok_item(w) for w in items):
-                    LOOP_ITEMS[k] = items
+        if len(words) >= 4 and re.match(r"^[A-Za-z_]\w*$", words[1]) and words[2] == "in":
+            items = [expand(w) for w in words[3:]]
+            if items and not any("$" in w or "`" in w for w in items):
+                pre = os.path.commonprefix(items) if len(items) > 1 else items[0]
+                if len(items) > 1:
+                    pre = pre[:pre.rfind("/") + 1] + "*" if "/" in pre else "*"
+                VARS[words[1]] = pre
+                (APPROX_VARS.add if len(items) > 1 else APPROX_VARS.discard)(words[1])
+            else:
+                VARS.pop(words[1], None)
+                APPROX_VARS.discard(words[1])
         return ecwd
-    if words and words[0] in ("export", "local", "declare", "readonly", "typeset"):
+    if words and words[0] in ("export", "local", "declare", "readonly"):
         for w in words[1:]:
             if re.match(r"^[A-Za-z_]\w*=", w):
                 set_var(*w.split("=", 1))
         return ecwd
-    if words and words[0] in ("read", "mapfile", "readarray", "unset"):
-        # proměnné naplní vstup nebo zmizí: neznámé; přesměrování (> soubor, < tajné) posoudí _check
-        for w in words[1:] + ["REPLY", "MAPFILE"]:
-            if re.match(r"^[A-Za-z_]\w*$", w):
-                LOOP_ITEMS.pop(w, None)
-                VARS.pop(w, None)
-    combos = loop_combos(words)
-    if combos is not None:
-        ends = {_check(ws, ecwd, remote) for ws in combos}
-        if words[0] == "cd" or len(ends) != 1:
-            return None  # cd s proměnnou smyčky: cwd se mezi průchody mění, dál neznámé
-        return ends.pop()
-    return _check(words, ecwd, remote)
-
-
-def _check(words, ecwd, remote):
     # obaly: sudo, timeout 10, env A=b, xargs …
     stdin_targets = False
     while words and words[0] in WRAP_OPT:
@@ -1203,9 +1143,6 @@ def _check(words, ecwd, remote):
                 if sp is not None and (protected(sp) or (not remote and any(under(r, sp) for r in PROTECT_ROOTS))
                                        or os.path.basename(sp.rstrip("/")) == ".agents"):
                     problems.append(f"přesun nastavení Claude nebo klíčů ({sp})")
-    elif head in ("mv", "cp", "install") and len(pos) == 1 and re.search(r"[$`]", expand(pos[0])):
-        # jediné slovo s neznámou proměnnou se může rozdělit na zdroj i cíl (0.27.1, Carbon 4b)
-        problems.append(f"{head} s neznámou proměnnou ({pos[0]})")
     elif head in ("sed", "perl") and any(re.match(r"^-[a-zA-Z]*i", a) or a.startswith("--in-place") for a in args):
         files = pos[1:] if head == "sed" and not any(a in ("-e", "-f") or a.startswith("--expression") for a in args) else pos
         if head == "perl":  # skript není soubor: lokálně existující cesty, vzdáleně cesty vypadající jako cesty

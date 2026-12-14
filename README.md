@@ -430,26 +430,26 @@ Vzor (JSON nemá komentáře; vysvětlivky jsou pod ním):
   `rsync`, `scp`, `tar -C`, `unzip -d`, `awk -i inplace`, `sponge`, `ed`/`ex`/`vim -es`, `git -C … checkout`, nástroj
   `MultiEdit` a souborové nástroje MCP.
 
-### Od 0.27.1: smyčka `for` přes víc slov se posuzuje po hodnotách (Marek 14. 12. 2026)
+### Od 0.27.1: vzor ze smyčky `for` přes víc slov git nerozhoduje (Marek 14. 12. 2026)
 
 `for f in a.txt b.txt; do rm $f; done` v projektu v gitu prošel bez okna, i když `a.txt` a `b.txt` v gitu nebyly:
-proměnná smyčky přes víc slov se brala jako vzor „společný adresář/*“ a git posoudil všechny soubory adresáře. Od
-0.27.1 se příkaz s proměnnou smyčky posoudí pro každou hodnotu zvlášť, jak ho spustí bash (`loop_combos`), takže
-místo, git, chráněné soubory i přepis (`>`, `tee`, `cp`) se kontrolují na skutečných cestách; vnořené smyčky po všech
-kombinacích (nejvýš `LOOP_MAX` = 256, nad to je slovo s proměnnou neznámé).
+proměnná smyčky přes víc slov se bere jako přibližný vzor „společný adresář/*“ a git posoudil všechny soubory
+adresáře. Od 0.27.1 se cesta z takového vzoru (i přes `g=$f`) posuzuje jen podle místa (`/tmp`, scratchpad, cache,
+`__pycache__`), git o ní nerozhoduje (`APPROX_VARS`, `APPROX`, `reversible`). Pojistka se tím může jen častěji
+zeptat, nikdy méně: smyčka přes víc čistých souborů v gitu teď vyvolá okno.
 
-Po hodnotách jen bezpečný případ, jinak je proměnná **neznámá** (okno, u přesměrování zamítnutí):
-- hodnoty musí být prostá slova: prázdná, s mezerou, globem (`*?[]`), `{a,b}`, `$` nebo `` ` `` = neznámá;
-- příkaz proměnnou nikde jinde nemění (`loop_unsafe`: přiřazení, `+=`, `[i]=`, `${x:=}`, `read`, `mapfile`, `unset`,
-  `declare`/`typeset`/`local`/`export`, `((…))`, `printf -v`, dvě smyčky téhož jména i ve vnořeném `bash -c`);
-- `g=$f` dělá z `g` neznámou; `cd $d` ve smyčce dělá další cwd neznámé; `${f:-x}` se bere jako hodnota smyčky;
-- `read`/`mapfile` už nepřeskočí kontrolu přesměrování (`> soubor`, `< tajné`); `cp`/`mv` s jediným slovem s neznámou
-  proměnnou (může se rozdělit na zdroj i cíl) = okno.
+Proč tak málo: tři přesnější verze (git po položkách smyčky; posouzení příkazu pro každou hodnotu zvlášť;
+konzervativní varianta s rozpoznáním měněných proměnných) neprošly křížovou kontrolou (Antigravity Gemini 4 Neon
+9 nálezů, Gemini 4 Carbon 8, Codex GPT-6.3 Astra 12 regresí proti 0.27.0, ověřeno spuštěním pojistky). Napodobit
+bash přesně se v pojistce nedaří; doložené případy jsou testy „(0.27.1)“ v `tests/test-hooks.py`.
 
-Křížová kontrola: Antigravity Gemini 4 Neon (první verze, 9 nálezů) a Gemini 4 Carbon (druhá verze, 8 nálezů). Všechny
-doložené případy jsou testy „(0.27.1)“ v `tests/test-hooks.py` (39 testů): na druhé verzi jich 20 selže, na 0.27.0
-15 (část děr byla už předtím). Zbývá (známé, beze změny): jediná hodnota smyčky s globem (`for f in *.txt; do echo > $f`)
-se u přepisu posuzuje jako vzor, který jako soubor neexistuje.
+**Známé díry (stejné jako v 0.27.0, neopraveno; příklad = pojistka pustí bez okna):**
+- přepis přes `>`/`tee`/`cp` do proměnné smyčky, když vzor jako soubor neexistuje:
+  `for f in c1.txt novy.txt; do echo x > $f; done`, `for f in *.txt; do echo x > "$f"; done`,
+  `for f in cisty.txt .agents/{hooks.json,x}; do echo x > $f; done` (i chráněný soubor);
+- vzor se začátkem ve vratném místě: `for f in __pycache__/a __pycache__/../data.txt; do rm $f; done`;
+- jediné slovo s mezerou jako zdroj i cíl: `for p in "a novy"; do cp $p; done`;
+- `cp --target-directory=dir`, číselné jméno souboru u `>` (`echo x > "$f"` s hodnotou `1`).
 
 ### Od 0.27.0: kratší pravidla, skill `delegace` a výtah pro claude.ai (Marek 13. 12. 2026)
 
