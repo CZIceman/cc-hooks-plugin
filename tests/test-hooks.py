@@ -197,7 +197,7 @@ T += [
  ("Astra: prev=$f za rm $prev (0.27.1)", pre("Bash", {"command": f"cd {_g} && prev=cist/c1.txt; for f in cist/.skryty cist/c2.txt; do rm -f \"$prev\"; prev=$f; done"}), "ask"),
  ("Astra: přiřazení v podmínce (0.27.1)", pre("Bash", {"command": f"cd {_g} && for f in cist/c1.txt cist/.skryty; do false && f=cist/c1.txt; rm -f \"$f\"; done"}), "ask"),
  ("Astra: přiřazení v bash -c (0.27.1)", pre("Bash", {"command": f"cd {_g} && for f in cist/c1.txt cist/.skryty; do bash -c \"f=cist/c1.txt\"; rm -f \"$f\"; done"}), "ask"),
- ("Astra: rm d/* za smyčkou s echo posoudí git (0.27.1)", pre("Bash", {"command": f"cd {_g} && for f in cist/c1.txt cist/c2.txt; do echo \"$f\"; done; rm -f cist/*"}), "allow"),
+ ("Astra: rm d/* za smyčkou s echo – okno, příkaz se smyčkou git neposuzuje (0.27.1)", pre("Bash", {"command": f"cd {_g} && for f in cist/c1.txt cist/c2.txt; do echo \"$f\"; done; rm -f cist/*"}), "ask"),
  ("Astra: hluboké vnoření po rm necommitnutého (0.27.1)", pre("Bash", {"command": f"cd {_g} && rm -f cist/.skryty; for f in a b; do :; done; " + "pct exec 100 -- " * 1500 + "g=a"}), "ask"),
  ("Carbon 1a: mapfile > necommitnutý (0.27.1)", pre("Bash", {"command": f"cd {_g} && mapfile < /dev/null > necommitnuty.txt"}), "ask"),
  ("Carbon 1b: read > chráněný (0.27.1)", pre("Bash", {"command": f"cd {_g} && read x < /dev/null > .agents/hooks.json"}), "ask"),

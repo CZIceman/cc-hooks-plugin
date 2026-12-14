@@ -430,28 +430,24 @@ Vzor (JSON nemá komentáře; vysvětlivky jsou pod ním):
   `rsync`, `scp`, `tar -C`, `unzip -d`, `awk -i inplace`, `sponge`, `ed`/`ex`/`vim -es`, `git -C … checkout`, nástroj
   `MultiEdit` a souborové nástroje MCP.
 
-### Od 0.27.1: vzor ze smyčky `for` přes víc slov git nerozhoduje (Marek 14. 12. 2026)
+### Od 0.27.1: příkaz se smyčkou `for … in` git neposuzuje (Marek 14. 12. 2026)
 
 `for f in a.txt b.txt; do rm $f; done` v projektu v gitu prošel bez okna, i když `a.txt` a `b.txt` v gitu nebyly:
 proměnná smyčky přes víc slov se bere jako přibližný vzor „společný adresář/*“ a git posoudil všechny soubory
-adresáře. Od 0.27.1 se cesta z takového vzoru posuzuje jen podle místa (`/tmp`, scratchpad, cache,
-`__pycache__`), git o ní nerozhoduje (`APPROX_VARS`, `APPROX`, `reversible`). Přibližná je natrvalo i každá
-proměnná, které příkaz kdekoli přiřadí hodnotu s takovou proměnnou (`g=$f`, `prev=$f`, vnitřní `for g in "$f"`),
-bez ohledu na pořadí, podmínky a podshelly; `cd` do přibližného vzoru dělá cwd neznámé; `f=x rm $f` nemění `$f`.
-Pojistka se tím může jen častěji zeptat, nikdy méně: smyčka přes víc čistých souborů v gitu teď vyvolá okno.
-Když rozbor příkazu spadne (např. hluboké vnoření), riziko zjištěné do té doby vyvolá okno, místo aby se ztratilo.
+adresáře. Od 0.27.1 platí: **obsahuje-li příkaz smyčku `for NAME in`, git v něm o ničem nerozhoduje** (`reversible`),
+mazání a přepis v projektu se posoudí jen podle místa (`/tmp`, scratchpad, cache, `__pycache__`), jinak okno. Když
+rozbor příkazu spadne (např. hluboké vnoření), riziko zjištěné do té doby vyvolá okno, místo aby se ztratilo.
+Obojí pojistku jen zpřísňuje: proti 0.27.0 může přibýt okno, nikdy ubýt. Cena: smyčka, která maže nebo přepisuje
+i jen čisté soubory v gitu, se zeptá.
 
-Proč tak málo: tři přesnější verze (git po položkách smyčky; posouzení příkazu pro každou hodnotu zvlášť;
-konzervativní varianta s rozpoznáním měněných proměnných) neprošly křížovou kontrolou (Antigravity Gemini 4 Neon
-9 nálezů, Gemini 4 Carbon 8, Codex GPT-6.3 Astra 12 regresí proti 0.27.0, ověřeno spuštěním pojistky). Druhá kontrola Astrou na této
-verzi našla 7 cest, jak git přesto rozhodl (odvozené proměnné, `cd`, podshell, podmínka), pád při hlubokém vnoření
-a zbytečné okno po `echo $f`; vše opraveno a v testech. Napodobit
-bash přesně se v pojistce nedaří; doložené případy jsou testy „(0.27.1)“ v `tests/test-hooks.py`.
+Proč tak hrubě: čtyři přesnější verze, které sledovaly hodnoty proměnných smyčky, neprošly křížovou kontrolou
+(Antigravity Gemini 4 Neon 9 nálezů, Gemini 4 Carbon 8, Codex GPT-6.3 Astra třikrát 12, 9 a 13 nálezů, každá
+verze přidala nové cesty, jak obejít okno). Doložené případy jsou testy „(0.27.1)“ v `tests/test-hooks.py`.
 
-**Známé díry (stejné jako v 0.27.0, neopraveno; příklad = pojistka pustí bez okna):**
-- přepis přes `>`/`tee`/`cp` do proměnné smyčky, když vzor jako soubor neexistuje:
+**Známé díry (stejné jako v 0.27.0, nesouvisí s gitem; příklad = pojistka pustí bez okna):**
+- přepis přes `>`/`tee`/`cp` do proměnné smyčky, když přibližný vzor jako soubor neexistuje:
   `for f in c1.txt novy.txt; do echo x > $f; done`, `for f in *.txt; do echo x > "$f"; done`,
-  `for f in cisty.txt .agents/{hooks.json,x}; do echo x > $f; done` (i chráněný soubor);
+  `for f in novy ok; do cp a "$f"; done` (i chráněný soubor přes `{a,b}`);
 - vzor se začátkem ve vratném místě: `for f in __pycache__/a __pycache__/../data.txt; do rm $f; done`;
 - jediné slovo s mezerou jako zdroj i cíl: `for p in "a novy"; do cp $p; done`;
 - `cp --target-directory=dir`, číselné jméno souboru u `>` (`echo x > "$f"` s hodnotou `1`).
