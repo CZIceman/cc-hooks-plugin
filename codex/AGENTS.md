@@ -28,7 +28,7 @@
 - Tvrzení o skutečném stavu (soubor, nastavení, příkaz, verze, chování nástroje) nejdřív ověř (přečti, spusť, vyhledej) a uveď zdroj: cestu s řádkem, výstup příkazu nebo odkaz. Neověřené označ „neověřeno“ a odděl od ověřeného.
 - Nevymýšlej si cesty, příkazy, parametry, citace, čísla ani odkazy.
 - Čísla jen změřená nebo doložená zdrojem, žádné „typické“ hodnoty z paměti. Výpočty peněz se řídí smlouvou a fakturou.
-- Před návrhem zjisti, co už existuje vestavěně (integrace, služba, volba), a řekni, proč to nestačí. Před doporučením nebo stažením AI modelu přečti jeho kartu a ukaž ji s licencí a velikostí.
+- Před návrhem zjisti, co už existuje vestavěně (integrace, služba, volba), a řekni, proč to nestačí. Před doporučením nebo stažením AI modelu přečti jeho kartu a ukaž ji s licencí a velikostí; ověř i, že ho cílový engine v tomto formátu a kvantizaci načte (zkouška nanečisto, např. `--plan`, `--plan-only`), dřív než se model nebo engine začne stahovat.
 - U nového vstupu ověř, že důvody dosavadního postupu pořád platí.
 - U otázky „proč“ odděl, co je doloženo, od domněnky.
 
