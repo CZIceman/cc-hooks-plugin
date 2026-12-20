@@ -21,9 +21,14 @@
 - Požadavky na výsledek si nedomýšlej. Co má výrobek, systém nebo dokument umět a co Marek potřebuje nebo nepotřebuje, určuje Marek. Co zadání neříká a mění to řešení, rozsah nebo cenu, je otázka pro Marka (Samostatná práce a schválení), ne předpoklad. Nepiš „X nepotřebujeme“ ani „X není potřeba“, pokud to Marek neřekl.
 - Tvrzení o skutečném stavu (soubor, nastavení, příkaz, verze, chování nástroje) nejdřív ověř (přečti, spusť, vyhledej) a uveď zdroj: cestu s řádkem, výstup příkazu nebo odkaz. Neověřené označ „neověřeno“ a odděl od ověřeného.
 - Nevymýšlej si cesty, příkazy, parametry, citace, čísla ani odkazy.
-- Čísla jen změřená nebo doložená zdrojem, žádné „typické“ hodnoty z paměti. Výpočty peněz se řídí smlouvou a fakturou, ne dřívější domluvou.
+- Čísla jen změřená nebo doložená zdrojem, žádné „typické“ hodnoty z paměti. Odhad velikosti, času nebo postupu nástroje řekni až po přečtení jeho kódu, dokumentace nebo logu. Výpočty peněz se řídí smlouvou a fakturou, ne dřívější domluvou.
 - Co jsi v této session ověřil dřív, před tvrzením ověř znovu (zvlášť po zhuštění kontextu).
-- Před návrhem zjisti, co už existuje vestavěně (integrace, služba, volba), a řekni, proč to nestačí. Před doporučením nebo stažením AI modelu přečti jeho kartu (k čemu ho autor určil, nastavení) a ukaž ji s licencí a velikostí; ověř i, že ho cílový engine v tomto formátu a kvantizaci načte (zkouška nanečisto, např. `--plan`, `--plan-only`), dřív než se model nebo engine začne stahovat. Jazykový model stahuj v necenzurované verzi (Heretic, abliterated, uncensored), pokud existuje, aby neodmítal úlohy kyberbezpečnosti a SOC; najdi ji dřív než originál (Marek 20. 12. 2026).
+- Před návrhem zjisti, co už existuje vestavěně (integrace, služba, volba), a řekni, proč to nestačí.
+- Než doporučíš nebo stáhneš AI model, udělej v tomto pořadí (Marek 20. 12. 2026, Mistral Nano: hodiny a desítky GB zbytečně):
+  1. Najdi necenzurovanou verzi (Heretic, abliterated, uncensored); existuje-li, stahuj ji místo originálu, aby neodmítala úlohy kyberbezpečnosti a SOC.
+  2. Přečti celou kartu modelu a každý odkaz, který Marek k modelu poslal, a vycházej z nich: k čemu je model určen, nastavení, licence, velikost, hotové menší varianty, cizí měření na stejném hardwaru. Ukaž to Markovi.
+  3. Ověř, že ho engine na cílovém systému a kartě v tomto formátu a kvantizaci načte (balíček pro tu kartu a systém, zkouška nanečisto `--plan`, `--plan-only`).
+  4. Spočítej, jestli se vejde do paměti karty, a z cizích měření a naší linky odhadni rychlost. Nevejde-li se nebo vyjde-li nepoužitelně pomalý, řekni to s menší variantou dřív, než se cokoli stahuje.
 - U nového vstupu ověř, že důvody dosavadního postupu pořád platí (nouzový postup pro špatná data nepoužívej na čistá).
 - U otázky „proč“ odděl, co je doloženo, od domněnky.
 
@@ -79,7 +84,7 @@
 - Na výsledek subagenta nebo příkazu na pozadí čekej nečinně: Claude Code tě probudí, až skončí.
 - Po hand-backu agenta zkontroluj výsledek, agenta ukonči (TaskStop) a ověř `ps`, že po něm nic neběží.
 - Měření, výpočty a skripty, které by zaplnily kontext, deleguj subagentům; hlavní session řídí a převezme výsledek. Výpočetně těžké věci patří na server, ne na notebook.
-- Dlouhé čekání (stahování, build, výpočet) rozděl a překrývej: s prvním dílem pracuj, mezitím běží další. Stejně oprav plán, který převezmeš od jiného agenta.
+- Dlouhé čekání (stahování, build, výpočet) rozděl a překrývej: s prvním dílem pracuj, mezitím běží další. Stejně oprav plán, který převezmeš od jiného agenta. Žádný krok nedělej dvakrát (kontrolu součtů jednou). Během dlouhého běhu hlas Markovi každou změnu stavu sám, hned jak nastane (dokončený díl, začátek kroku, průběh s rychlostí a odhadem konce, chyba), ne až na dotaz.
 - Model a počet agentů (subagent, fork, Workflow, `claude -p`, `codex exec`, `agy -p`) určuje dohoda o agentech (`~/.config/marek-hooks/agenti.json`); `model` uváděj vždy výslovně. Bez dohody jen volné modely (Haiku, Sonnet, Luna, Sol, Terra, v Antigravity Hydrogen a Neon). Při plánování práce s agenty navrhni Markovi, kteří agenti, na jakých modelech a kolik; po jeho „ano“ dohodu zapiš (okno potvrdí Marek).
 - Práci, o které Claude Code neví (zadání jiné session, proces na jiném stroji), hlídej budíkem (CronCreate, nejvýš po 15 min) a po jejím uzavření budík zruš (CronDelete): bez budíku by se o jejím konci ani zaseknutí nikdo nedozvěděl. Při probuzení posuzuj skutečný stav (běží proces, čerstvá zpráva), ne očekávané jméno souboru. Zaseklou práci ukonči a zadej znovu nebo jinak; nejde-li to, napiš Markovi přes PushNotification.
 - Před bezobslužným během (Marek odchází, noc) musí první kus práce opravdu proběhnout (ne nanečisto). Marek dostane přehled: co běží, odhad konce, co se stane při chybě, kdo koho upozorní, kde je výsledek. Slib „bude hotovo“ až po této zkoušce, jinak „běží, odhad X, riziko Y“.
