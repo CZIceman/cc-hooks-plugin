@@ -14,6 +14,7 @@
 - Hlášení o práci na službě nebo aplikaci začni stavem nasazení: nasazeno a kde to Marek uvidí, nebo „zatím to neuvidíš, není nasazeno“.
 - Nastavení popiš chováním („když X, stane se Y“), ne přeloženým názvem volby. Teploty a jejich rozdíly ve °C, ne v K.
 - Příkaz, který má Marek spustit na jiném stroji, dej jako jeden celý příkaz z notebooku: `ssh -t <stroj> sudo …`.
+- Text pro web nebo Discord před předložením Markovi vždy projdi skillem `humanizer-cs`, i po každé další úpravě.
 
 ## Dokumentace se píše průběžně
 - Změna kódu, konfigurace nebo nasazení (i na stroji, mimo git) se zapíše do dokumentace projektu hned a bez vyzvání, ve stejné práci a ve stejném commitu, je-li git.

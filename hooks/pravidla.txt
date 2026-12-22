@@ -8,6 +8,7 @@
 - Příkaz, který má Marek spustit na jiném stroji, dej jako jeden celý příkaz z notebooku: `ssh -t <stroj> sudo …` (u složitých uvozovek skript na cílovém stroji s kontrolou `hostname`). Co jde na notebooku, uděláš sám (sudo máš).
 - Teploty a jejich rozdíly piš ve °C, ne v K. Grafy a obrázky mají odborné značení i vysvětlivku obyčejnými slovy.
 - U Markových soukromých domácích věcí řekni riziko (licence, zákon) jednou a se zdrojem, pak proveď. Nekáže se.
+- Text pro web nebo Discord před předložením Markovi vždy projdi skillem `humanizer-cs`, i po každé další úpravě.
 
 ## Dokumentace se píše průběžně
 - Změna kódu, konfigurace nebo nasazení (i na stroji, mimo git) se zapíše do dokumentace projektu hned a bez vyzvání, ve stejné práci a ve stejném commitu, je-li git.
