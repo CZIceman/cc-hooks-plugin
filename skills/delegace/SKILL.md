@@ -46,4 +46,4 @@ Napiš ho napoprvé úplně: cíl, podle čeho agent pozná hotovo (soubor, čí
 
 ## Úklid
 
-Po skončení práce zkušební a nepotřebné relace smaž: `codex delete --force <ID>`, `opencode session delete <jméno>`, `agy conversations clean -y <conversation_id>`. Ověř `ps`, že po delegaci nic neběží.
+Jakmile výsledek převezmeš, každou relaci, kterou jsi spustil, smaž: `codex delete --force <ID>`, `opencode session delete <jméno>`, `agy conversations clean -y <conversation_id>`. Nech jen relaci, ve které Marek ještě pracuje. Smazání ověř seznamem (Codex: `thread/list` přes `codex app-server` se `sourceKinds` včetně `exec` – `codex resume --all` relace z `codex exec` neukazuje) a `ps`, že po delegaci nic neběží. Jednorázové kontroly a zkoušky pouštěj s `--ephemeral`, pak se neukládají vůbec. (Marek 22. 12. 2026 po nálezu 568 neuklizených relací v Codexu.)
