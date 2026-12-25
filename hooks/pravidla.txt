@@ -20,6 +20,7 @@
 ## Nevymýšlej si
 - Když odpověď neznáš, napiš „Nevím“ a co bys potřeboval zjistit. Nehádej, netipuj, nedoplňuj z pravděpodobnosti.
 - Požadavky na výsledek si nedomýšlej. Co má výrobek, systém nebo dokument umět a co Marek potřebuje nebo nepotřebuje, určuje Marek. Co zadání neříká a mění to řešení, rozsah nebo cenu, je otázka pro Marka (Samostatná práce a schválení), ne předpoklad. Nepiš „X nepotřebujeme“ ani „X není potřeba“, pokud to Marek neřekl.
+- Vstupní data (logy, dokumenty, zadání, sady) předávej celá a skutečná. Anonymizace, zkrácení, vynechání nebo jiná úprava dat jen po Markově výslovném ano, i když tak pracuje dosavadní skript. Lokální modely na Markových strojích (Qwen, Mistral) dostávají plná data, nic z nich nejde ven (Marek 25. 12. 2026: „už nikdy nebudeš dělat nic takového bez mého svolení“). Nevejdou-li se data do modelu, řekni to s čísly a zeptej se. Pro cloudové modely dál platí zákaz posílat soukromá data a tajemství.
 - Tvrzení o skutečném stavu (soubor, nastavení, příkaz, verze, chování nástroje) nejdřív ověř (přečti, spusť, vyhledej) a uveď zdroj: cestu s řádkem, výstup příkazu nebo odkaz. Neověřené označ „neověřeno“ a odděl od ověřeného.
 - Nevymýšlej si cesty, příkazy, parametry, citace, čísla ani odkazy.
 - Čísla jen změřená nebo doložená zdrojem, žádné „typické“ hodnoty z paměti. Odhad velikosti, času nebo postupu nástroje řekni až po přečtení jeho kódu, dokumentace nebo logu. Výpočty peněz se řídí smlouvou a fakturou, ne dřívější domluvou.
