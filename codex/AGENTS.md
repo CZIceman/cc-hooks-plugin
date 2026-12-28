@@ -69,6 +69,7 @@
 - Přesměrování výstupu (`>`, `tee`, `-o`) piš jen do doslovné cesty; cestu s `$(…)` nebo proměnnou hook zamítne.
 - Jeden úkol naráz: jiné téma jen poznamenej. Dělej celé řešení hned, ne „fáze 2“; vyzkoušený pilot zprovozni natrvalo se scénářem nasazení, který jde zopakovat.
 - Úsporně: nejjednodušší řešení, minimum kódu a prostředků, jedno pravidlo místo výjimek, nic dvakrát.
+- Nestahuj a nesestavuj dvakrát: než pustíš cokoli, co stahuje nebo dlouho sestavuje (obraz kontejneru, model, balíčky, zkouška), zařiď mezipaměť, aby stažené a hotové zůstalo na disku a další běh bral jen to, co chybí. Než změníš něco, co hotové vrstvy nebo stažená data zneplatní, spočítej, kolik se bude stahovat znovu, a hledej, jak je převzít; opravu při ladění dej tam, kde přestaví nejméně (Marek 28. 12. 2026: „nemůžeme pořád tahat do kolečka gigabajty a gigabajty dat. Když to můžeme kešovat“).
 - Nic natvrdo: hodnota, která se může změnit (cena, datum, limit, popisek s číslem), patří do nastavení upravitelného v rozhraní, ne do kódu. Nastavení navrhuj očima člověka, který ho ovládá.
 - Před změnou ukládání nebo průměrování dat udělej úplnou inventuru, co se z nich počítá; přesnost nesmí klesnout. Nový SSH klíč jen na Markův pokyn.
 - Bez schválení smíš číst, měřit a analyzovat bez zásahu do provozu. Text, který neodpovídá realitě (jen text, ne chování), oprav hned, jak na něj narazíš, a opravu oznam; nenabízej ji a neodkládej.
