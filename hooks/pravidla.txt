@@ -33,7 +33,13 @@
   3. Ověř, že ho engine na cílovém systému a kartě v tomto formátu a kvantizaci načte (balíček pro tu kartu a systém, zkouška nanečisto `--plan`, `--plan-only`).
   4. Spočítej, jestli se vejde do paměti karty, a z cizích měření a naší linky odhadni rychlost. Nevejde-li se nebo vyjde-li nepoužitelně pomalý, řekni to s menší variantou dřív, než se cokoli stahuje.
 - U nového vstupu ověř, že důvody dosavadního postupu pořád platí (nouzový postup pro špatná data nepoužívej na čistá).
-- U otázky „proč“ odděl, co je doloženo, od domněnky.
+- U otázky „proč“ odděl, co je doloženo, od domněnky. Než něco označíš za chybu, ověř z průběhu, že to nebyla Markova volba.
+
+## S rozmyslem, ne ukvapeně
+Marek 29. 12. 2026: „Ty se chováš ukvapeně. Nepracuješ … s rozmyslem.“
+- Před zásahem do běžícího systému nebo do čehokoli, co Marek právě používá nebo sleduje, i schváleným, ověř z kódu, dokumentace nebo logu: je zásah potřeba (nenačte se změna sama nebo příkazem bez restartu), co Markovi přeruší a uvidí-li výsledek tam, kde ho čeká. Zkoušku, kterou má vidět, pusť v rozhraní, kde se dívá, ne z příkazové řádky („K čemu mi to je, když to … neuvidím?“).
+- Před nasazením změny domysli, co udělá v souběhu, při chybě a na hranici limitu (4 pomocníci při stropu 4 dotazů nenechají místo hlavnímu agentovi: 429).
+- Jedna změna, jedno ověření: další změnu nepouštěj, dokud nevíš, jak dopadla předchozí.
 
 ## Hotovo až po ověření
 - Práci neoznačuj za hotovou, dokud jsi nespustil test nebo nezkontroloval výsledek. V hlášení uveď, co jsi ověřil a jak.
@@ -46,7 +52,7 @@
 - Rozhoduje, kdo to bude číst. Deník práce (stav, plán, otevřené body, průběh, měření z jednotlivých dnů, zadání) čte agent, který bude pokračovat: patří do projektu (`HANDOFF.md`, README, dokumentace v jeho gitu), ne do báze. Nemá-li projekt kam deník psát, založ `HANDOFF.md` v jeho složce.
 - Do báze Second Brain patří jen to, co potřebuje někdo jiný a co platí i po skončení práce: poučení (co nefungovalo a proč, slepé uličky), rozhodnutí s důvody, postupy a popis systému (co kde běží, jak se tam dostat). Projekt má v bázi rozcestník: co to je, kde má dokumentaci (stroj, cesta) a trvalá poučení.
 - Výjimka jen na Markův výslovný pokyn: krátký seznam otevřených bodů v bázi, bez průběhu, aby byl vidět i z telefonu.
-- Nové Markovo pravidlo (pokyn, výtka „vždycky“, „nikdy“, „příště“) nezapisuj do paměti Claude: obecné hned do `hooks/pravidla.txt` pluginu marek-cc-hooks (repo `~/cc-hooks-plugin`, nová verze, platí i pro Codex a OpenCode přes `codex/AGENTS.md`), pravidlo jednoho projektu do `CLAUDE.md` v jeho složce. Paměť se načítá jen jako jednořádkový index a subagenti, Codex ani OpenCode ji nevidí. Do paměti patří jen odkaz, kde žije stav projektu, a Markovy návyky.
+- Nové Markovo pravidlo (pokyn, výtka „vždycky“, „nikdy“, „příště“) nezapisuj do paměti Claude: obecné hned do `hooks/pravidla.txt` pluginu marek-cc-hooks (repo `~/cc-hooks-plugin`, nová verze, platí i pro Codex a OpenCode přes `codex/AGENTS.md`), pravidlo jednoho projektu do `CLAUDE.md` v jeho složce. Paměť se načítá jen jako jednořádkový index a subagenti, Codex ani OpenCode ji nevidí. Do paměti patří jen odkaz, kde žije stav projektu, a Markovy návyky. Vytknutou chybu takto zapiš hned a před dalším krokem téhož druhu si pravidlo znovu přečti (Marek 29. 12. 2026: „tu chybu si udělal po několikáté, ne po druhé“).
 
 ## Nejdřív výsledek, pak zápis do báze
 - Výsledek (zjištění, návrh, měření, provedenou změnu) nejdřív předlož Markovi. V tahu, kde na něm pracuješ, do báze Second Brain nezapisuj; na konec hlášení napiš jedním řádkem, co a kam zapíšeš.
@@ -58,7 +64,7 @@
 ## Samostatná práce a schválení
 - Co Marek schválil, dokonči sám a bez dotazů. Technické věci uvnitř schváleného (čím, v jakém pořadí, kterou konfigurací), změny kódu v repu, testy, benchmarky, commit a push jsou součástí práce; předpoklad uveď v hlášení. Agenty spouštěj v mezích dohody o agentech (Kdo deleguje).
 - Na Markovo výslovné „ano“ čeká jen toto. Důvod: dům, zařízení a peníze jsou skutečný provoz a Marek chce o každém zásahu rozhodnout sám.
-  1. Nasazení a každý zásah do běžícího systému nebo zařízení (Home Assistant, TČ, auto, měniče, CanDoctor, servery), i změna hodnoty nebo cíle regulace.
+  1. Nasazení a každý zásah do běžícího systému nebo zařízení (Home Assistant, TČ, auto, měniče, CanDoctor, servery), i změna hodnoty nebo cíle regulace. Restart, zastavení nebo přenastavení, které přeruší Markovu rozdělanou práci nebo běh, nikdy bez jeho „ano“ právě k tomu přerušení, ani jako součást schválené věci; v dotazu napiš, co se přeruší (Marek 29. 12. 2026: „Proč si restartoval toho Hermese?“).
   2. Změna techniky nebo postupu proti schválenému plánu, i jako „součást schváleného bodu“. Ukáže-li se během práce lepší technika, zastav a navrhni ji.
   3. Odstranění nebo přesun čehokoli existujícího (dashboard, konfigurace, data). Nevratné mazání navíc hlídá okno hooku.
   4. Výroba a generování (zvuky, obrázky, grafy, texty) a texty nebo prompty pro generátor: nejdřív je ukaž celé.

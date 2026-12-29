@@ -431,6 +431,23 @@ Vzor (JSON nemá komentáře; vysvětlivky jsou pod ním):
   `rsync`, `scp`, `tar -C`, `unzip -d`, `awk -i inplace`, `sponge`, `ed`/`ex`/`vim -es`, `git -C … checkout`, nástroj
   `MultiEdit` a souborové nástroje MCP.
 
+### Od 0.27.10: s rozmyslem, ne ukvapeně (Marek 29. 12. 2026)
+
+**Proč:** jiná session během dne čtyřikrát restartovala běžící kontejner Hermes z neověřené domněnky (jednou po pádu
+Markova rozdělaného běhu a bez ohlášení), pouštěla zkoušky tam, kde je Marek nevidí, nasadila 4 souběžné pomocníky
+při stropu 4 dotazů (429), Markovu volbu ohodnotila jako chybu agenta a přidávala změny, než znala výsledek předchozích.
+
+- `pravidla.txt` a `codex/AGENTS.md`: nová sekce „S rozmyslem, ne ukvapeně“; restart, který přeruší Markovu práci, jen
+  s „ano“ k tomu přerušení (bod 1 seznamu „ano“); ověřit Markovu volbu před hodnocením „chyba“; vytknutou chybu hned
+  zapsat a před dalším krokem téhož druhu přečíst. `chatgpt/vlastni-pokyny.md`: jen „(i restart)“, velké pole 1 487 znaků.
+- **Strážce se nemění** (návrh, nenasazeno). `systemctl`, `docker` a `podman` se od 0.11.0 záměrně neptají a hook
+  z textu příkazu nepozná, zda službu Marek zrovna používá, ani že už dal „ano“ v chatu; plošné okno by zastavovalo
+  schválená nasazení a vlastní zkušební kontejnery, bez obsluhy by je zamítlo. Kdyby pravidlo nestačilo: seznam
+  chráněných služeb v `~/.config/marek-hooks/sluzby.txt` (jedno jméno na řádek, mění Marek; bez souboru beze změny).
+  V `check()` v `pretool-guard.py` by `docker|podman restart|stop|kill|rm` a `systemctl restart|stop|kill` se jménem
+  ze seznamu (i přes `ssh` a `sudo`) daly okno, bez obsluhy `deny`; testy v `tests/test-hooks.py`. Nezachytilo by
+  `compose`, `kill PID`, restart přes HTTP API nebo web ani příkazy uvnitř skriptu; okno by se ukázalo i po „ano“.
+
 ### Od 0.27.1: příkaz se smyčkou `for … in` git neposuzuje (Marek 14. 12. 2026)
 
 `for f in a.txt b.txt; do rm $f; done` v projektu v gitu prošel bez okna, i když `a.txt` a `b.txt` v gitu nebyly:

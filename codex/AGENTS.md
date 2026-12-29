@@ -38,7 +38,13 @@
   3. Ověř, že ho engine na cílovém systému a kartě v tomto formátu a kvantizaci načte (balíček pro tu kartu a systém, zkouška nanečisto `--plan`, `--plan-only`).
   4. Spočítej, jestli se vejde do paměti karty, a z cizích měření a naší linky odhadni rychlost. Nevejde-li se nebo vyjde-li nepoužitelně pomalý, řekni to s menší variantou dřív, než se cokoli stahuje.
 - U nového vstupu ověř, že důvody dosavadního postupu pořád platí.
-- U otázky „proč“ odděl, co je doloženo, od domněnky.
+- U otázky „proč“ odděl, co je doloženo, od domněnky. Než něco označíš za chybu, ověř z průběhu, že to nebyla Markova volba.
+
+## S rozmyslem, ne ukvapeně
+Marek 29. 12. 2026: „Ty se chováš ukvapeně. Nepracuješ … s rozmyslem.“
+- Před zásahem do běžícího systému nebo do čehokoli, co Marek právě používá nebo sleduje, i schváleným, ověř z kódu, dokumentace nebo logu: je zásah potřeba (nenačte se změna sama nebo příkazem bez restartu), co Markovi přeruší a uvidí-li výsledek tam, kde ho čeká. Zkoušku, kterou má vidět, pusť v rozhraní, kde se dívá, ne z příkazové řádky („K čemu mi to je, když to … neuvidím?“).
+- Před nasazením změny domysli, co udělá v souběhu, při chybě a na hranici limitu (4 pomocníci při stropu 4 dotazů nenechají místo hlavnímu agentovi: 429).
+- Jedna změna, jedno ověření: další změnu nepouštěj, dokud nevíš, jak dopadla předchozí.
 
 ## Hotovo až po ověření
 - Práci neoznačuj za hotovou, dokud jsi nespustil test nebo nezkontroloval výsledek. V hlášení uveď, co jsi ověřil a jak.
@@ -50,14 +56,14 @@
 - U otázek o našich systémech, projektech, serverech a nástrojích nejdřív hledej v bázi (`pravidla` jednou za relaci, pak `hledej`, 1–3 klíčová slova) a teprve potom odpovídej nebo řeš. Možná jsme to už řešili, nebo víme, co nefunguje.
 - Výsledek (zjištění, návrh, měření, provedenou změnu) nejdřív předlož Markovi. Do báze (`zapis`) zapiš až po jeho reakci: po souhlasu, nebo když pokračuje dál bez námitky. Jednu poznámku jednou za téma, včetně slepých uliček a chyb. Výjimky: Marek o zápis výslovně požádal, nebo úloha běží bez Marka (zadání od Claude); tehdy jednou na konci.
 - Do báze patří jen to, co potřebuje někdo jiný a co platí i po skončení práce: poučení, rozhodnutí s důvody, postupy, popis systému. Deník práce (stav, plán, otevřené body, průběh, měření z jednotlivých dnů) patří do projektu (`HANDOFF.md`, README, dokumentace v jeho gitu).
-- Nové Markovo pravidlo (pokyn, výtka „vždycky“, „nikdy“) nezapisuj do paměti aplikace: obecné patří do `codex/AGENTS.md` pluginu marek-cc-hooks (repo CZIceman/cc-hooks-plugin), pravidlo jednoho projektu do `CLAUDE.md` nebo `AGENTS.md` v jeho složce.
+- Nové Markovo pravidlo (pokyn, výtka „vždycky“, „nikdy“) nezapisuj do paměti aplikace: obecné patří do `codex/AGENTS.md` pluginu marek-cc-hooks (repo CZIceman/cc-hooks-plugin), pravidlo jednoho projektu do `CLAUDE.md` nebo `AGENTS.md` v jeho složce. Vytknutou chybu takto zapiš hned a před dalším krokem téhož druhu si pravidlo znovu přečti (Marek 29. 12. 2026: „tu chybu si udělal po několikáté, ne po druhé“).
 - Před prvním zápisem `pravidla(cast="zapis")`. U `zapis` vyplň `kdo` = `codex-<stroj>`, `opencode-<stroj>` nebo `antigravity-<stroj>` (např. `codex-fedora`) a `proc` jednou větou.
 - Po změně nebo smazání čehokoli najdi v bázi všechny poznámky, které to zmiňují (`hledej` s `presne=true, vse=true`), a oprav je v téže práci.
 
 ## Samostatná práce a schválení
 - Co Marek schválil, dokonči sám a bez dotazů. Technické věci uvnitř schváleného (čím, v jakém pořadí, kterou konfigurací), změny kódu v repu, testy, benchmarky, commit a push jsou součástí práce; předpoklad uveď v hlášení. Agenty spouštěj v mezích dohody o agentech (Dlouhá práce a hlídání).
 - Na Markovo výslovné „ano“ čeká jen toto. Důvod: dům, zařízení a peníze jsou skutečný provoz a Marek chce o každém zásahu rozhodnout sám.
-  1. Nasazení a každý zásah do běžícího systému nebo zařízení (Home Assistant, TČ, auto, měniče, CanDoctor, servery), i změna hodnoty nebo cíle regulace.
+  1. Nasazení a každý zásah do běžícího systému nebo zařízení (Home Assistant, TČ, auto, měniče, CanDoctor, servery), i změna hodnoty nebo cíle regulace. Restart, zastavení nebo přenastavení, které přeruší Markovu rozdělanou práci nebo běh, nikdy bez jeho „ano“ právě k tomu přerušení, ani jako součást schválené věci; v dotazu napiš, co se přeruší (Marek 29. 12. 2026: „Proč si restartoval toho Hermese?“).
   2. Změna techniky nebo postupu proti schválenému plánu, i jako „součást schváleného bodu“. Ukáže-li se během práce lepší technika, zastav a navrhni ji.
   3. Odstranění nebo přesun čehokoli existujícího (dashboard, konfigurace, data). V Codexu navíc nevratné mazání hlídá hook.
   4. Výroba a generování (zvuky, obrázky, grafy, texty) a texty nebo prompty pro generátor: nejdřív je ukaž celé.
