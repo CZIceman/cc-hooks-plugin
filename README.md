@@ -431,6 +431,18 @@ Vzor (JSON nemá komentáře; vysvětlivky jsou pod ním):
   `rsync`, `scp`, `tar -C`, `unzip -d`, `awk -i inplace`, `sponge`, `ed`/`ex`/`vim -es`, `git -C … checkout`, nástroj
   `MultiEdit` a souborové nástroje MCP.
 
+### Od 0.28.1: opravy po kontrole Codexem Astra a začátek práce (31. 12. 2026)
+
+- `pravidla-start.sh`: hlavička souboru pravidel začíná „Pravidla pluginu marek-cc-hooks“. Pluginy do 0.28.0 ji neznají,
+  berou soubor za cizí a nepřepíšou ho. Bez čitelné verze v `plugin.json` se novější pravidla nepřepisují, souběžné
+  starty řadí zámek a starší plugin se ohlásí i v Codexu.
+  Když zámek nejde založit nebo získat do 2 s, pravidla se zapíšou bez něj.
+- `ack-guard.py`: zpráva ze session na stejném stroji nezastíní zprávu z jiného stroje ani z ntfy ve stejném textu.
+- `pravidla.txt`: nová sekce „Začátek práce“ (číst jen to, co potřebuje další krok; kdy novou session; výjimka projektu
+  má přednost), historie jen do `KRONIKA.md`, vrácené pokyny o úpravě dat a ověření pojistek.
+- Skill `delegace`: soukromá data smí jen lokální model; OpenCode zase čeká na Markovo „ano“ (výjimka pro kontrolu kódu
+  z 0.28.0 nebyla schválená).
+
 ### Od 0.28.0: kratší pravidla a méně planých zásahů (podle průzkumu z 31. 12. 2026)
 
 Podklady, měření a zdroje: `~/ai-agents/claude/pravidla-agentu/` (NAVRH.md, CHYBY.md, ZDROJE.md, PRESUN.md).

@@ -20,24 +20,43 @@ vstup="$(cat 2>/dev/null)"
 d="$(dirname "${BASH_SOURCE[0]}")"
 verze_pluginu() { sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([0-9.]*\)".*/\1/p' "$1" 2>/dev/null | head -1; }
 VERZE="$(verze_pluginu "$d/../.claude-plugin/plugin.json")"
-ZNACKA='<!-- Spravuje plugin marek-cc-hooks '"$VERZE"' (hooks/pravidla-start.sh): ruční úpravy přepíše další start session. Zdroj: repo CZIceman/cc-hooks-plugin. -->'
+# Znění „Pravidla pluginu marek-cc-hooks“ (od 0.28.1) pluginy do 0.28.0 neznají, berou soubor za cizí a nepřepíšou ho.
+ZNACKA='<!-- Pravidla pluginu marek-cc-hooks '"${VERZE:-0}"' (hooks/pravidla-start.sh): ruční úpravy přepíše další start session. Zdroj: repo CZIceman/cc-hooks-plugin. -->'
+
+# novejsi A B: A je vyšší verze než B; prázdné B = nejstarší
+novejsi() { [ -n "$1" ] && [ "$1" != "${2:-0}" ] && [ "$(printf '%s\n%s\n' "$1" "${2:-0}" | sort -V | tail -1)" = "$1" ]; }
+
+# Od 0.28.0: je-li na stroji repo pluginu s novější verzí, session to řekne (0.27.7–0.27.11 se od
+# 25. 12. 2026 k session nedostaly a nikdo to nevěděl). Od 0.28.1 i v Codexu.
+hlas_verzi() {
+  local v; v="$(verze_pluginu "${MAREK_HOOK_REPO:-$HOME/cc-hooks-plugin}/.claude-plugin/plugin.json")"
+  novejsi "$v" "$VERZE" && printf 'Tato session má plugin marek-cc-hooks %s, v repu je %s. Marek o tom má vědět: pravidla v této session jsou starší.\n' "${VERZE:-neznámé verze}" "$v"
+}
 
 # zapis CÍL ZDROJ: zapíše ZDROJ (soubor) do CÍLE se značkou; jen když CÍL neexistuje nebo nese značku
 # pluginu (i starou z verzí do 0.16.1). Stejný obsah nepřepisuje. Návrat 1 = nezapsáno.
 zapis() {
+  # Zámek od 0.28.1: dva současné starty by jinak mohly po kontrole verze přepsat novější pravidla staršími.
+  # Zapsaná pravidla jsou důležitější než zámek: nejde-li založit nebo získat do 2 s, zapíše se bez něj.
+  local zamek="${XDG_RUNTIME_DIR:-/tmp}/marek-cc-hooks-$(id -u).lock"
+  if command -v flock >/dev/null 2>&1 && ( : >>"$zamek" ) 2>/dev/null; then
+    ( flock -w 2 9; zapis_pod_zamkem "$1" "$2" ) 9>>"$zamek"
+  else
+    zapis_pod_zamkem "$1" "$2"
+  fi
+}
+zapis_pod_zamkem() {
   local cil="$1" zdroj="$2" adr tmp
   [ -r "$zdroj" ] || return 1
-  if [ -e "$cil" ] && ! grep -q -e 'Spravuje plugin marek-cc-hooks' -e 'Generuje plugin marek-cc-hooks' "$cil" 2>/dev/null; then
+  if [ -e "$cil" ] && ! grep -q -e 'Pravidla pluginu marek-cc-hooks' -e 'Spravuje plugin marek-cc-hooks' -e 'Generuje plugin marek-cc-hooks' "$cil" 2>/dev/null; then
     return 1
   fi
   # Od 0.28.0: starší plugin nepřepíše pravidla od novějšího (31. 12. 2026 vrátil Claude 0.27.6 pravidla Codexu
-  # z 0.27.11 zpět). Návrat ke starší verzi = git revert s vyšším číslem verze.
+  # z 0.27.11 zpět). Návrat ke starší verzi = git revert s vyšším číslem verze. Neznámá vlastní verze (chybí nebo je
+  # poškozený plugin.json) se bere jako nejstarší.
   local tam
   tam="$(sed -n '1s/.*marek-cc-hooks \([0-9][0-9.]*\) .*/\1/p' "$cil" 2>/dev/null)"
-  if [ -n "$tam" ] && [ -n "$VERZE" ] && [ "$tam" != "$VERZE" ] && \
-     [ "$(printf '%s\n%s\n' "$tam" "$VERZE" | sort -V | tail -1)" = "$tam" ]; then
-    return 0
-  fi
+  novejsi "$tam" "$VERZE" && return 0
   adr="$(dirname "$cil")"
   mkdir -p "$adr" 2>/dev/null || return 1
   tmp="$(mktemp "$adr/.marek-cc-hooks.XXXXXX" 2>/dev/null)" || return 1
@@ -67,6 +86,7 @@ if [[ ${MAREK_HOOK_KLIENT:-} == codex ]]; then
   if ! { [ -n "$codex_tmp" ] && zapis "$codex_home/AGENTS.md" "$codex_tmp"; }; then
     [ -n "$codex_tmp" ] && cat "$codex_tmp"   # nouzově postaru: výstup hooku
   fi
+  hlas_verzi
   if [ "$kompakt" = 1 ]; then
     printf '%s\n' '[Po zhuštění kontextu] Přečti HANDOFF.md v projektu, je-li. Ověř stav běžících delegací podle jejich ID a pokračuj od uvedeného kroku.'
   fi
@@ -102,13 +122,7 @@ PY
 then
   ( cd /tmp && setsid timeout 120 "$agy_bin" plugin install "$(cd "$d/.." && pwd)" </dev/null >/dev/null 2>&1 & ) 2>/dev/null
 fi
-# Od 0.28.0: je-li na stroji repo pluginu s novější verzí, session to řekne (0.27.7–0.27.11 se od
-# 25. 12. 2026 k session nedostaly a nikdo to nevěděl).
-v_repu="$(verze_pluginu "${MAREK_HOOK_REPO:-$HOME/cc-hooks-plugin}/.claude-plugin/plugin.json")"
-if [ -n "$v_repu" ] && [ -n "$VERZE" ] && [ "$v_repu" != "$VERZE" ] && \
-   [ "$(printf '%s\n%s\n' "$v_repu" "$VERZE" | sort -V | tail -1)" = "$v_repu" ]; then
-  printf 'Tato session má plugin marek-cc-hooks %s, v repu je %s. Marek o tom má vědět: pravidla v této session jsou starší.\n' "$VERZE" "$v_repu"
-fi
+hlas_verzi
 # Od 0.13.0: po zhuštění kontextu (source "compact") připomenout, jak navázat (Marek 20. 11. 2026).
 if [ "$kompakt" = 1 ]; then
   printf '\n[Po zhuštění kontextu] Nejdřív přečti stavový soubor práce (HANDOFF.md v projektu, je-li) a ověř běžící delegace a budíky (CronList); pak pokračuj tam, kde jsi skončil, bez dotazů. Detaily jsou v přepisu session (cesta ve shrnutí).\n'

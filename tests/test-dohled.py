@@ -215,7 +215,7 @@ with _tf.TemporaryDirectory(prefix="test-pravidla-") as h:
     r = sh("pravidla-start.sh", json.dumps({"source": "compact", "hook_event_name": "SessionStart"}), h)
     obsah = open(rules).read() if os.path.exists(rules) else ""
     check("pravidla-start: compact -> pravidla v souboru, na výstupu jen připomínka", (r.returncode, "## Dokumentace a předání" in obsah,
-          obsah.startswith("<!-- Spravuje plugin marek-cc-hooks"), "## Jak mluvit s Markem" in r.stdout, "[Po zhuštění kontextu]" in r.stdout), (0, True, True, False, True))
+          obsah.startswith("<!-- Pravidla pluginu marek-cc-hooks"), "## Jak mluvit s Markem" in r.stdout, "[Po zhuštění kontextu]" in r.stdout), (0, True, True, False, True))
     check("pravidla-start: soubor = značka + celé pravidla.txt", obsah.split("\n", 2)[2] == open(os.path.join(D, "pravidla.txt")).read(), True)
     check("pravidla-start: bez ~/.codex se pro Codex nic nezakládá", os.path.exists(agents), False)
     for src in ("startup", "resume", "clear"):
@@ -226,7 +226,7 @@ with _tf.TemporaryDirectory(prefix="test-pravidla-") as h:
     os.makedirs(os.path.join(h, ".codex"))
     r = sh("pravidla-start.sh", json.dumps({"source": "startup"}), h)
     a = open(agents).read() if os.path.exists(agents) else ""
-    check("pravidla-start: Claude Code zapíše i pravidla Codexu, je-li ~/.codex", (r.returncode, a.startswith("<!-- Spravuje plugin"), "# Pravidla pro Codex" in a), (0, True, True))
+    check("pravidla-start: Claude Code zapíše i pravidla Codexu, je-li ~/.codex", (r.returncode, a.startswith("<!-- Pravidla pluginu"), "# Pravidla pro Codex" in a), (0, True, True))
     open(rules, "w").write("# můj vlastní soubor\n")
     r = sh("pravidla-start.sh", json.dumps({"source": "startup"}), h)
     check("pravidla-start: cizí soubor nepřepíše, pravidla pošle postaru na výstup", (open(rules).read(), "## Jak mluvit s Markem" in r.stdout), ("# můj vlastní soubor\n", True))
@@ -240,6 +240,43 @@ with _tf.TemporaryDirectory(prefix="test-pravidla-") as h:
     open(rules, "w").write(novejsi.replace("99.0.0", "0.27.6"))
     r = sh("pravidla-start.sh", json.dumps({"source": "startup"}), h)
     check("pravidla-start: starší pravidla přepíše a v hlavičce má verzi", "marek-cc-hooks %s (" % verze in open(rules).read().split("\n")[0], True)
+    # 0.28.1: poškozený nebo chybějící plugin.json = nejstarší verze, novější pravidla nepřepíše
+    import shutil as _sh
+    for popis, man in (("chybí", None), ("je rozbitý", "{"), ("má verzi beta", '{"version": "0.28.0-beta.1"}')):
+        kop = os.path.join(h, "kopie"); _sh.rmtree(kop, ignore_errors=True)
+        for s_ in ("hooks", "codex"): _sh.copytree(os.path.join(D, "..", s_), os.path.join(kop, s_))
+        os.makedirs(os.path.join(kop, ".claude-plugin"))
+        if man: open(os.path.join(kop, ".claude-plugin", "plugin.json"), "w").write(man)
+        for soubor in (rules, agents): open(soubor, "w").write(novejsi)
+        e_ = dict(os.environ, HOME=h, CODEX_HOME=os.path.join(h, ".codex")); e_.pop("CLAUDE_CONFIG_DIR", None)
+        for klient in ("", "codex"):
+            subprocess.run(["bash", os.path.join(kop, "hooks", "pravidla-start.sh")], input="{}", capture_output=True, text=True, env=dict(e_, MAREK_HOOK_KLIENT=klient))
+        check("pravidla-start: plugin.json %s -> novější nepřepíše" % popis, (open(rules).read(), open(agents).read()), (novejsi, novejsi))
+    # 0.28.1: bez zámku (nejde založit, chybí flock, drží ho jiný proces) se pravidla zapíšou i tak a start nečeká
+    e2 = dict(os.environ, HOME=h, CODEX_HOME=os.path.join(h, ".codex")); e2.pop("CLAUDE_CONFIG_DIR", None)
+    bez = os.path.join(h, "bin-bez-flock"); os.makedirs(bez)
+    for p_ in ("bash", "sh", "sed", "head", "sort", "tail", "grep", "cat", "cmp", "mv", "rm", "mkdir", "mktemp", "dirname", "id", "python3"): os.symlink(_sh.which(p_), os.path.join(bez, p_))
+    rt = os.path.join(h, "rt"); os.makedirs(rt); drzak = subprocess.Popen(["flock", os.path.join(rt, "marek-cc-hooks-%d.lock" % os.getuid()), "sleep", "20"])
+    time.sleep(0.3)
+    for popis, uprava in (("nejde založit", {"XDG_RUNTIME_DIR": os.path.join(h, "neni")}), ("chybí flock", {"PATH": bez}), ("drží jiný proces", {"XDG_RUNTIME_DIR": rt})):
+        for soubor in (rules, agents):
+            if os.path.exists(soubor): os.remove(soubor)
+        t0 = time.time(); subprocess.run([_sh.which("bash"), os.path.join(D, "pravidla-start.sh")], input="{}", capture_output=True, text=True, env=dict(e2, **uprava))
+        check("pravidla-start: zámek %s -> pravidla zapsaná, do 7 s" % popis, (os.path.exists(rules), os.path.exists(agents), time.time() - t0 < 7), (True, True, True))
+    drzak.terminate()
+    # 0.28.1: souběžné starty různých verzí nechají vždy nejvyšší
+    kopie = []
+    for v_ in ("0.98.1", "0.98.2", "0.98.10"):
+        k_ = os.path.join(h, "v" + v_)
+        for s_ in ("hooks", "codex"): _sh.copytree(os.path.join(D, "..", s_), os.path.join(k_, s_))
+        os.makedirs(os.path.join(k_, ".claude-plugin")); open(os.path.join(k_, ".claude-plugin", "plugin.json"), "w").write('{"version": "%s"}' % v_); kopie.append(k_)
+    vysl = set()
+    for _ in range(6):
+        os.remove(rules); os.remove(agents)
+        ps = [subprocess.Popen(["bash", os.path.join(k_, "hooks", "pravidla-start.sh")], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=e_) for k_ in kopie * 2]
+        [p_.wait() for p_ in ps]
+        vysl |= {open(s_).readline().split("marek-cc-hooks ")[1].split()[0] for s_ in (rules, agents)}
+    check("pravidla-start: souběh verzí -> zůstane nejvyšší", vysl, {"0.98.10"})
     repo = os.path.join(h, "cc-hooks-plugin", ".claude-plugin")
     os.makedirs(repo)
     open(os.path.join(repo, "plugin.json"), "w").write('{\n  "version": "99.1.0"\n}\n')

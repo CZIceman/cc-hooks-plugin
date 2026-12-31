@@ -134,7 +134,7 @@ class CodexHooks(unittest.TestCase):
         self.assertEqual(self.hook("pravidla-start.sh", source="startup"), "")
         rules = (self.codex / "AGENTS.md").read_text()
         head, body = rules.split("\n\n", 1)
-        self.assertTrue(head.startswith("<!-- Spravuje plugin marek-cc-hooks"))
+        self.assertTrue(head.startswith("<!-- Pravidla pluginu marek-cc-hooks"))
         self.assertTrue(body.startswith("# Pravidla pro Codex"))
         self.assertNotIn("<!--", body)
         self.assertTrue(body.endswith("Místní doplněk testu\n"))

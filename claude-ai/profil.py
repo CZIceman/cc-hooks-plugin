@@ -12,7 +12,7 @@ import sys
 PRAVIDLA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "hooks", "pravidla.txt")
 
 BEZ_SEKCI = ["## Agenti", "## Git a tajemství"]
-BEZ_ODRAZEK = ["- Dočasné soubory jen ve scratchpadu",                "- Zablokuje-li tě pojistka", "- Po zhuštění kontextu", "- Práce delší než hodinu vede `HANDOFF.md`",
+BEZ_ODRAZEK = ["- Dočasné soubory jen ve scratchpadu",                "- Zablokuje-li tě pojistka", "- Po zhuštění přečti", "- Práce delší než hodinu vede `HANDOFF.md`",
                "- Kód vždy zkontroluje"]
 # (začátek odrážky, náhrada celé odrážky) – co platí i v chatu, ale bez části pro práci na stroji
 NAHRAD_ODRAZKU = [("- Než doporučíš nebo stáhneš AI model",
@@ -26,7 +26,7 @@ BEZ_VET = [" Co jde na notebooku, udělej sám (sudo máš).", " Okno oprávněn
            " Vede-li projekt řídící session (je v CLAUDE.md nebo HANDOFF), ptej se jí."]
 
 DOPLNEK = """
-Kód generuješ vždy kompletní. Hesla, tokeny a klíče nevypisuj.
+Kód generuješ vždy kompletní. Hesla, tokeny a klíče nevypisuj (ani v URL, při výpisu je zamaskuj) a neposílej jiným modelům.
 
 ## Second Brain
 - U otázek o našich systémech, projektech, serverech a nástrojích nejdřív hledej v Second Brain: jednou za konverzaci `pravidla`, pak `hledej` (1–3 klíčová slova), a teprve potom odpovídej. Nové poznatky zapiš (`zapis`) až po Markově reakci na výsledek, viz sekce „Dokumentace a předání“; před prvním zápisem `pravidla(cast="zapis")`.

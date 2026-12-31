@@ -12,7 +12,7 @@ Každé kolo pouštěj jako příkaz na pozadí: po odpovědi skončí a Claude 
 Hlavní je Claude: řídí, rozhoduje a mluví s Markem.
 
 - **Codex:** vymezená práce, hlavně hromadná a dlouhá. Astra na analýzu, těžkou práci a kontrolu, Sol na běžnou.
-- **OpenCode** (lokální model na Chytrolinu): jednodušší kódování a první kontrola kódu; je zdarma, ale obsadí grafiku. Kontrola kódu na Chytrolinu 2 na „ano“ nečeká, ostatní práce ano.
+- **OpenCode** (lokální model na Chytrolinu): jednodušší kódování a první kontrola kódu; je zdarma, ale obsadí grafiku, proto jen s Markovým „ano“.
 - **Antigravity** (Google): jen kódování a veřejné podklady. Google vše, co agent dostane, používá k vývoji modelů, proto žádná soukromá data. Hydrogen na rychlou práci, Neon na programování a dlouhé texty, Carbon na nejtěžší analýzu.
 - **Effort:** `medium` na běžnou práci; `high` na analýzu, návrh, kontrolu a kód s dopadem (TČ, HA, hooky, peníze, data). Neprojde-li výsledek s `medium`, zopakuj ho jednou s `high`.
 - **Je-li Marek u práce,** rozhoduje o předání do Codexu nebo Antigravity i o modelu a effortu on: nabídni výběrové okno, doporučenou volbu první. **Bez něj** rozhodni v mezích dohody o agentech a napiš, co a proč.
@@ -22,7 +22,7 @@ Hlavní je Claude: řídí, rozhoduje a mluví s Markem.
 
 Kontrolor dostane rozdíl bez tvého zdůvodnění. Tester dostane popis, co to má umět, a běžící zkušební instalaci. Hledají chyby, které vadí správnosti nebo zadání, ne styl. Nálezy ověř a oprav a kolo opakuj s novým agentem, dokud se nachází kritická chyba. První dva stupně jsou pořadí podle dostupnosti: stačí jeden. Třetí se přidává u významné změny.
 
-1. OpenCode na Chytrolinu 2.
+1. OpenCode na Chytrolinu 2, po Markově „ano“.
 2. Claude Sonnet s čistým kontextem, Opus podle dohody.
 3. Codex Astra `high` před pushem nebo nasazením významné změny (systém, hooky, TČ a HA, peníze, data) a u závěrů s dopadem. Marek u práce: výběrové okno. Bez něj jen dovoluje-li to dohoda, jinak ji odlož a ohlas.
 
@@ -61,7 +61,7 @@ Jméno má tvar `ses_claude_<session>_<úkol>` (např. `ses_claude_studio_veliko
 
 ## Zadání
 
-Napiš ho napoprvé úplně: cíl, podle čeho agent pozná hotovo (soubor, číslo, stav) a co smí udělat sám, když narazí na chybu. Kód dostat smí, soukromá data, hesla, tokeny ani klíče nikdy.
+Napiš ho napoprvé úplně: cíl, podle čeho agent pozná hotovo (soubor, číslo, stav) a co smí udělat sám, když narazí na chybu. Kód dostat smí. Soukromá data smí jen lokální model v OpenCode, Codex a Antigravity ne. Hesla, tokeny ani klíče nikdo z nich.
 
 ## Křížová kontrola
 
