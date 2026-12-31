@@ -431,6 +431,18 @@ Vzor (JSON nemá komentáře; vysvětlivky jsou pod ním):
   `rsync`, `scp`, `tar -C`, `unzip -d`, `awk -i inplace`, `sponge`, `ed`/`ex`/`vim -es`, `git -C … checkout`, nástroj
   `MultiEdit` a souborové nástroje MCP.
 
+### Od 0.27.11: kód kontroluje vždy jiný agent (Marek 30. a 31. 12. 2026)
+
+**Proč:** na projektu Agentní brána byly zkoušky autora celou dobu zelené, a přesto nezávislí agenti s čistým kontextem
+v sedmi kolech našli desítky skutečných chyb, několik vážných; část z nich vznikla v opravách z předchozích kol.
+Marek pravidlo 31. 12. 2026 rozšířil na všechny projekty.
+
+- `pravidla.txt`, „Hotovo až po ověření“: kontrola a zkouška jiným agentem před nasazením, opakovat do kola bez kritické
+  chyby, nejdřív Chytrolin 2 (zdarma). Nahrazuje větu, že recenzenti z rodiny Claude jen na Markův pokyn.
+- `codex/AGENTS.md`: táž zásada z pohledu toho, kdo kód píše, i toho, kdo ho kontroluje.
+- Jen text pravidel, strážce ani jiné hooky se nemění. Postup a zadání, které se osvědčily:
+  `~/ai-agents/claude/agentni-brana/kontroly/README.md`.
+
 ### Od 0.27.10: s rozmyslem, ne ukvapeně (Marek 29. 12. 2026)
 
 **Proč:** jiná session během dne čtyřikrát restartovala běžící kontejner Hermes z neověřené domněnky (jednou po pádu

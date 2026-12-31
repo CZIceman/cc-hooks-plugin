@@ -51,6 +51,7 @@ Marek 29. 12. 2026: „Ty se chováš ukvapeně. Nepracuješ … s rozmyslem.“
 - Nejde-li něco ověřit, napiš přesně, co je hotové, co ne a proč.
 - Pojistky a režimy „jen čtení“ nebo dry-run ověř na efektu (např. md5 vstupu před a po), ne podle exit kódu. Neznámý přepínač se nesmí tiše ignorovat.
 - Testy a místní běhy dělej v milníku (dávka změn před nasazením), ne po každé drobnosti. Data sbírej ze skutečné práce, ne ze syntetických benchmarků.
+- Kód kontroluje a zkouší vždy jiný agent, než který ho psal (Marek 30. 12. 2026). Vlastní testy autora jsou jen síto: v hlášení napiš, že nezávislá kontrola ještě neproběhla, a kód neoznačuj za připravený k nasazení. Když kontroluješ cizí kód, každý nález dolož testem nebo postupem podle řádků a nic neopravuj.
 
 ## Second Brain (znalostní báze, MCP server `second-brain`, máš-li ho)
 - U otázek o našich systémech, projektech, serverech a nástrojích nejdřív hledej v bázi (`pravidla` jednou za relaci, pak `hledej`, 1–3 klíčová slova) a teprve potom odpovídej nebo řeš. Možná jsme to už řešili, nebo víme, co nefunguje.

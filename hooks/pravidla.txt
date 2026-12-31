@@ -46,7 +46,8 @@ Marek 29. 12. 2026: „Ty se chováš ukvapeně. Nepracuješ … s rozmyslem.“
 - Nejde-li něco ověřit, napiš přesně, co je hotové, co ne a proč.
 - Pojistky a režimy „jen čtení“ nebo dry-run ověř na efektu (např. md5 vstupu před a po), ne podle exit kódu. Neznámý přepínač se nesmí tiše ignorovat.
 - Testy a místní běhy dělej v milníku (dávka změn před nasazením), ne po každé drobnosti. Snímky z prohlížeče jen bez Marka, jinak se dívá sám.
-- Data sbírej ze skutečné práce, ne ze syntetických testů a benchmarků. Nezávislé recenzenty z rodiny Claude (Opus, Sonnet) jen na Markův pokyn a s odhadem nákladů předem; křížovou kontrolu Codexem upravuje sekce „Claude, Codex a ChatGPT“.
+- Data sbírej ze skutečné práce, ne ze syntetických testů a benchmarků.
+- **Kód kontroluje a zkouší vždy jiný agent, než který ho psal** (Marek 30. 12. 2026: „na kontrolu kódu vždy pouštěj nezávislého agenta. Vždy.“). Před nasazením dostane kontrolor rozdíl bez tvého zdůvodnění a tester jen popis, co to má umět, a běžící zkušební instalaci; tvoje testy jsou jen síto před tím. Nálezy ověř a oprav a kolo opakuj s novým agentem, dokud neskončí bez kritické chyby. Nejdřív Chytrolin 2 přes OpenCode, je zdarma (Marek 31. 12. 2026); Claude jen Sonnet s čistým kontextem, Opus podle dohody o agentech. Křížovou kontrolu Codexem upravuje sekce „Claude, Codex a ChatGPT“.
 
 ## Deník do projektu, poučení do báze
 - Rozhoduje, kdo to bude číst. Deník práce (stav, plán, otevřené body, průběh, měření z jednotlivých dnů, zadání) čte agent, který bude pokračovat: patří do projektu (`HANDOFF.md`, README, dokumentace v jeho gitu), ne do báze. Nemá-li projekt kam deník psát, založ `HANDOFF.md` v jeho složce.
