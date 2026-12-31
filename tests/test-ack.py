@@ -29,6 +29,8 @@ rc, dec, o = ack(MSG);                       chk("zpráva s atributem from -> ct
 chk("  pokyn: SendMessage to = from, [ACK]", True, True, "to = agent-dc" in o and "[ACK] Přijato" in o, o)
 chk("  pokyn: potvrzení není souhlas", True, True, "není souhlas člověka" in o, o)
 rc, dec, o = ack('<message from="agent-dc">[ACK] Přijato 10:00</message>'); chk("zpráva s [ACK] se nepotvrzuje (bez smyčky)", (rc, dec), (0, "-"))
+rc, dec, o = ack('<cross-session-message from="uds:/run/user/1000/cc-socks/1.sock">ahoj</cross-session-message>'); chk("session na tomto stroji se nepotvrzuje (0.28.0)", (rc, dec), (0, "-"))
+rc, dec, o = ack('<cross-session-message from="bridge:session_X">ahoj</cross-session-message>'); chk("Remote Control se potvrzuje dál", (rc, dec), (0, "ctx"))
 rc, dec, o = ack("Oprav chybu v main.py");  chk("běžný prompt uživatele -> nic", (rc, dec), (0, "-"))
 rc, dec, o = ack("x", raw="{nejson");        chk("rozbitý vstup = nic, rc 0", (rc, dec), (0, "-"))
 rc, dec, o = ack("x", raw=json.dumps({"session_id": "s"})); chk("bez pole prompt = nic", (rc, dec), (0, "-"))

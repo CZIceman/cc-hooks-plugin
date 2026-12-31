@@ -2,7 +2,6 @@
 """Stop hook (marek-cc-hooks 0.12.0).
 
 Kontroluje poslední tah (od posledního textu uživatele):
- (a) odpověď tvrdí „hotovo/funguje/ověřeno…“, ale v tahu neproběhl žádný Bash ani test    [upozornění],
  (b) tah commitoval (`git commit`), ale nedotkl se dokumentace projektu
      (*.md, README, HANDOFF, docs/)                                                       [upozornění],
      Do 0.9.0 se (b) spouštělo po každé změně a připomínalo i zápis do báze; od 0.10.0 se do báze
@@ -11,7 +10,9 @@ Kontroluje poslední tah (od posledního textu uživatele):
  (c) od 0.12.0: existuje otevřená delegace (subagent/příkaz na pozadí, zadání jiné session s „HOTOVO:“)
      a žádný aktivní budík (CronCreate)                                                    [VŽDY blok]
      Kniha delegací se odvozuje z přepisu, viz hooks/dohled.py. Vypínač: MAREK_DOHLED=off.
-Upozornění (a), (b): MAREK_STOP_MODE=advisory|block, výchozí advisory.
+ (a) kontrola slov „hotovo/funguje/ověřeno“ je od 0.28.0 zrušená: 10.–31. 12. 2026 bylo 90 ze 106 upozornění
+     planých a u 20 skutečných případů „hotovo, a nefunguje“ neupozornila ani jednou.
+Upozornění (b): MAREK_STOP_MODE=advisory|block, výchozí advisory.
 Ochrana proti smyčce: stop_hook_active -> mlčí.
 Chyba skriptu = exit 0 bez výstupu.
 """
@@ -83,7 +84,6 @@ else:
         sys.exit(0)
 
 tools = [b for b in turn if b.get("type") == "tool_use"]
-final = d.get("last_assistant_message") or " ".join(b.get("text", "") for b in turn if b.get("type") == "text")
 
 def is_bash(b): return b.get("name") == "Bash"
 def cmd(b): return (b.get("input") or {}).get("command", "") if is_bash(b) else ""
@@ -98,10 +98,6 @@ def doc_touch(b):
     return bool(DOC.search(i.get("file_path", "") if b.get("name") in ("Edit", "Write") else cmd(b)))
 
 problems = []
-if re.search(r"\b(hotovo|dokončen[oa]|funguje|opraven[oa]|vyřešen[oa]|ověřen[oa]|nasazen[oa])\b", final, re.I) \
-        and not any(is_bash(b) or "mcp__" in b.get("name", "") for b in tools):
-    problems.append("Odpověď tvrdí hotovo/ověřeno, ale v tomto tahu neproběhl žádný příkaz ani test. "
-                    "Pravidlo: hotovo až po ověření — spusť kontrolu, nebo napiš, co ověřeno není.")
 if any(commits(b) for b in tools) and not any(doc_touch(b) for b in tools):
     problems.append("Tah commitoval změnu a nedotkl se dokumentace projektu (README, HANDOFF, docs/). "
                     "Pravidlo: dokumentace patří do stejného commitu — nebo napiš, proč ji nebylo potřeba měnit.")

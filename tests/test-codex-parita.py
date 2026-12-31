@@ -208,9 +208,7 @@ class CodexHooks(unittest.TestCase):
     def test_stop_a_dokumentace(self):
         start = self.event("task_started", turn_id=self.turn)
         self.rollout(start, self.user("Oprav to."))
-        warning = json.loads(self.hook("stop-guard.py", last_assistant_message="Hotovo."))
-        self.assertIn("neproběhl", warning["systemMessage"])
-        self.assertEqual(self.hook("stop-guard.py", last_assistant_message="Hotovo.", stop_hook_active=True), "")
+        self.assertEqual(self.hook("stop-guard.py", last_assistant_message="Hotovo."), "")  # slova nehlídá (0.28.0)
         git_commit = self.call("exec_command", cmd="git commit -am oprava")
         self.rollout(start, self.user("Oprav to."), git_commit)
         self.assertIn("nedotkl se dokumentace", self.hook("stop-guard.py", last_assistant_message="Dokončeno."))

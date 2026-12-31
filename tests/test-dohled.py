@@ -214,8 +214,8 @@ with _tf.TemporaryDirectory(prefix="test-pravidla-") as h:
     agents = os.path.join(h, ".codex", "AGENTS.md")
     r = sh("pravidla-start.sh", json.dumps({"source": "compact", "hook_event_name": "SessionStart"}), h)
     obsah = open(rules).read() if os.path.exists(rules) else ""
-    check("pravidla-start: compact -> pravidla v souboru, na výstupu jen připomínka", (r.returncode, "## Dlouhá práce a zhuštění kontextu" in obsah,
-          obsah.startswith("<!-- Spravuje plugin marek-cc-hooks"), "## Komunikace" in r.stdout, "[Po zhuštění kontextu]" in r.stdout), (0, True, True, False, True))
+    check("pravidla-start: compact -> pravidla v souboru, na výstupu jen připomínka", (r.returncode, "## Dokumentace a předání" in obsah,
+          obsah.startswith("<!-- Spravuje plugin marek-cc-hooks"), "## Jak mluvit s Markem" in r.stdout, "[Po zhuštění kontextu]" in r.stdout), (0, True, True, False, True))
     check("pravidla-start: soubor = značka + celé pravidla.txt", obsah.split("\n", 2)[2] == open(os.path.join(D, "pravidla.txt")).read(), True)
     check("pravidla-start: bez ~/.codex se pro Codex nic nezakládá", os.path.exists(agents), False)
     for src in ("startup", "resume", "clear"):
@@ -229,7 +229,22 @@ with _tf.TemporaryDirectory(prefix="test-pravidla-") as h:
     check("pravidla-start: Claude Code zapíše i pravidla Codexu, je-li ~/.codex", (r.returncode, a.startswith("<!-- Spravuje plugin"), "# Pravidla pro Codex" in a), (0, True, True))
     open(rules, "w").write("# můj vlastní soubor\n")
     r = sh("pravidla-start.sh", json.dumps({"source": "startup"}), h)
-    check("pravidla-start: cizí soubor nepřepíše, pravidla pošle postaru na výstup", (open(rules).read(), "## Komunikace" in r.stdout), ("# můj vlastní soubor\n", True))
+    check("pravidla-start: cizí soubor nepřepíše, pravidla pošle postaru na výstup", (open(rules).read(), "## Jak mluvit s Markem" in r.stdout), ("# můj vlastní soubor\n", True))
+    # 0.28.0: verze v hlavičce, starší plugin nepřepíše novější pravidla, hlášení novější verze v repu
+    verze = json.load(open(os.path.join(D, "..", ".claude-plugin", "plugin.json")))["version"]
+    novejsi = "<!-- Spravuje plugin marek-cc-hooks 99.0.0 (hooks/pravidla-start.sh): x -->\n\nnovější\n"
+    for soubor in (rules, agents):
+        open(soubor, "w").write(novejsi)
+    r = sh("pravidla-start.sh", json.dumps({"source": "startup"}), h)
+    check("pravidla-start: starší plugin nepřepíše novější (Claude i Codex)", (open(rules).read(), open(agents).read(), r.stdout), (novejsi, novejsi, ""))
+    open(rules, "w").write(novejsi.replace("99.0.0", "0.27.6"))
+    r = sh("pravidla-start.sh", json.dumps({"source": "startup"}), h)
+    check("pravidla-start: starší pravidla přepíše a v hlavičce má verzi", "marek-cc-hooks %s (" % verze in open(rules).read().split("\n")[0], True)
+    repo = os.path.join(h, "cc-hooks-plugin", ".claude-plugin")
+    os.makedirs(repo)
+    open(os.path.join(repo, "plugin.json"), "w").write('{\n  "version": "99.1.0"\n}\n')
+    r = sh("pravidla-start.sh", json.dumps({"source": "startup"}), h)
+    check("pravidla-start: v repu je novější verze -> řekne to", "marek-cc-hooks %s, v repu je 99.1.0" % verze in r.stdout, True)
     check("pravidla-start: po sobě nenechá dočasné soubory", [f for f in os.listdir(os.path.dirname(rules)) if f.startswith(".marek")], [])
 r = sh("baze-precompact.sh", json.dumps({"trigger": "auto"}))
 check("precompact: instrukce pro shrnutí, bez pokynu zapisovat do báze", (r.returncode, "Markovo zadání doslova" in r.stdout,

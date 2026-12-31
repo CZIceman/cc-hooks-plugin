@@ -1,11 +1,36 @@
 ---
 name: delegace
-description: Předání práce Codexu, OpenCode nebo Antigravity a křížová kontrola jiným modelem – celé příkazy, výběr modelu ze seznamu, pojmenované relace, ke kterým se Marek může připojit, a úklid. Použij vždy, než zadáš práci agentovi mimo Claude (codex exec, opencode run, agy -p) nebo pustíš křížovou kontrolu.
+description: Předání práce Codexu, OpenCode nebo Antigravity, nezávislá kontrola kódu, křížová kontrola jiným modelem a Workflow – komu co dát, kdo rozhoduje, příkazy, relace a úklid. Použij, než zadáš práci agentovi mimo Claude (codex exec, opencode run, agy -p), pustíš kontrolu nebo navrhneš Workflow.
 ---
 
 # Delegace mimo Claude: Codex, OpenCode, Antigravity
 
-Kdy a komu práci dát, kdo vybírá model a co se ven posílat nesmí, říkají pravidla („Claude, Codex a ChatGPT“). Tady je, jak na to. Každé kolo pouštěj jako příkaz na pozadí: po odpovědi skončí a Claude Code tě probudí. Výsledek před předložením Markovi zkontroluj sám (diff, test).
+Každé kolo pouštěj jako příkaz na pozadí: po odpovědi skončí a Claude Code tě probudí. Výsledek před předložením Markovi zkontroluj sám (diff, test).
+
+## Komu co a kdo rozhoduje
+
+Hlavní je Claude: řídí, rozhoduje a mluví s Markem.
+
+- **Codex:** vymezená práce, hlavně hromadná a dlouhá. Astra na analýzu, těžkou práci a kontrolu, Sol na běžnou.
+- **OpenCode** (lokální model na Chytrolinu): jednodušší kódování a první kontrola kódu; je zdarma, ale obsadí grafiku. Kontrola kódu na Chytrolinu 2 na „ano“ nečeká, ostatní práce ano.
+- **Antigravity** (Google): jen kódování a veřejné podklady. Google vše, co agent dostane, používá k vývoji modelů, proto žádná soukromá data. Hydrogen na rychlou práci, Neon na programování a dlouhé texty, Carbon na nejtěžší analýzu.
+- **Effort:** `medium` na běžnou práci; `high` na analýzu, návrh, kontrolu a kód s dopadem (TČ, HA, hooky, peníze, data). Neprojde-li výsledek s `medium`, zopakuj ho jednou s `high`.
+- **Je-li Marek u práce,** rozhoduje o předání do Codexu nebo Antigravity i o modelu a effortu on: nabídni výběrové okno, doporučenou volbu první. **Bez něj** rozhodni v mezích dohody o agentech a napiš, co a proč.
+- Vyčerpaný limit: udělej to sám a řekni to jednou větou.
+
+## Nezávislá kontrola kódu
+
+Kontrolor dostane rozdíl bez tvého zdůvodnění. Tester dostane popis, co to má umět, a běžící zkušební instalaci. Hledají chyby, které vadí správnosti nebo zadání, ne styl. Nálezy ověř a oprav a kolo opakuj s novým agentem, dokud se nachází kritická chyba. První dva stupně jsou pořadí podle dostupnosti: stačí jeden. Třetí se přidává u významné změny.
+
+1. OpenCode na Chytrolinu 2.
+2. Claude Sonnet s čistým kontextem, Opus podle dohody.
+3. Codex Astra `high` před pushem nebo nasazením významné změny (systém, hooky, TČ a HA, peníze, data) a u závěrů s dopadem. Marek u práce: výběrové okno. Bez něj jen dovoluje-li to dohoda, jinak ji odlož a ohlas.
+
+Zkoušky skillů a českých textů pouštěj na Opusu a Solu, po Markově „ano“.
+
+## Workflow
+
+Nabídni ho jednou větou (co, kolik agentů, model Sonnet nebo Opus, proč), má-li práce aspoň čtyři stejné kusy, které je potřeba nezávisle ověřit. Spusť po „ano“ a zapsané dohodě s `workflow: true`. Nehodí se na pár kroků, na postup krok za krokem (živé HA) ani tam, kde stačí test.
 
 ## Model
 
@@ -36,11 +61,11 @@ Jméno má tvar `ses_claude_<session>_<úkol>` (např. `ses_claude_studio_veliko
 
 ## Zadání
 
-Napiš ho napoprvé úplně: cíl, podle čeho agent pozná hotovo (soubor, číslo, stav) a co smí udělat sám, když narazí na chybu. Kód a data dostat smí (Antigravity jen méně důležitá), hesla, tokeny ani klíče nikdy.
+Napiš ho napoprvé úplně: cíl, podle čeho agent pozná hotovo (soubor, číslo, stav) a co smí udělat sám, když narazí na chybu. Kód dostat smí, soukromá data, hesla, tokeny ani klíče nikdy.
 
 ## Křížová kontrola
 
-1. Model: Codex s nejnovější Astrou, effort `high`. Bez dohody na Astru kontrolu odlož a ohlas Markovi (pravidla); kontrola jiným modelem ji nenahrazuje.
+1. Model: Codex s nejnovější Astrou, effort `high`. Bez dohody na Astru kontrolu odlož a ohlas Markovi; kontrola jiným modelem ji nenahrazuje.
 2. Pošli diff nebo závěr se zdrojovými daty, ale **bez svého zdůvodnění**, a zadání „najdi chyby a ke každé doklad“.
 3. Každý nález ověř (test, výpočet) a Markovi ukaž, co kontrola našla a co z toho platí. U neshody v důležité věci nerozhoduj sám, předlož Markovi oba názory.
 

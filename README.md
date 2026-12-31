@@ -431,6 +431,25 @@ Vzor (JSON nemá komentáře; vysvětlivky jsou pod ním):
   `rsync`, `scp`, `tar -C`, `unzip -d`, `awk -i inplace`, `sponge`, `ed`/`ex`/`vim -es`, `git -C … checkout`, nástroj
   `MultiEdit` a souborové nástroje MCP.
 
+### Od 0.28.0: kratší pravidla a méně planých zásahů (podle průzkumu z 31. 12. 2026)
+
+Podklady, měření a zdroje: `~/ai-agents/claude/pravidla-agentu/` (NAVRH.md, CHYBY.md, ZDROJE.md, PRESUN.md).
+
+- `hooks/pravidla.txt`: jen to, co platí v každé session. Postup u AI modelu je ve skillu `ai-model`, dlouhý běh a běh
+  bez Marka ve skillu `dlouhy-beh`, komu co zadat, nezávislá kontrola a Workflow ve skillu `delegace`. Délku a to, že
+  v pravidlech nejsou dějiny, hlídá `tests/test-pravidla.py`; důvody a data patří sem.
+- `stop-guard.py`: kontrola slov „hotovo/ověřeno“ zrušená. Upozornění na commit bez dokumentace zůstává.
+- `ack-guard.py`: zpráva ze session na stejném stroji se nepotvrzuje, doručení hlásí Claude Code. Remote Control a ntfy ano.
+- `pravidla-start.sh`: soubor pravidel má v hlavičce verzi, starší plugin nepřepíše novější, a je-li v `~/cc-hooks-plugin`
+  novější verze, session to řekne. Návrat ke staršímu obsahu proto jen přes `git revert` s vyšším číslem verze.
+- `claude-ai/profil.py`: filtry podle nového znění (od 0.27.11 končil chybou).
+- **Doručení na stroji s tímto repem:** plugin se čte přímo ze složky, nová verze platí od dalšího startu session nebo
+  po `/reload-plugins`, bez obnovy marketplace v claude.ai. Připojení: `claude plugin marketplace add ~/cc-hooks-plugin`
+  a `claude plugin install marek-cc-hooks@marek-hooks`. Kopie z účtu (`@synced`) se pak nenačte, místní má přednost.
+  Pozor: rozdělaná změna ve složce platí hned pro nové session, proto se zkouší v klonu.
+  Zpět: `claude plugin uninstall marek-cc-hooks@marek-hooks` a `claude plugin marketplace remove marek-hooks`.
+- Ostatní stroje dál berou plugin z účtu: po vydání obnovit marketplace v claude.ai (Customize → Plugins).
+
 ### Od 0.27.11: kód kontroluje vždy jiný agent (Marek 30. a 31. 12. 2026)
 
 **Proč:** na projektu Agentní brána byly zkoušky autora celou dobu zelené, a přesto nezávislí agenti s čistým kontextem

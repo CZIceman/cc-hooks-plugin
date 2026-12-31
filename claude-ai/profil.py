@@ -11,26 +11,25 @@ import sys
 
 PRAVIDLA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "hooks", "pravidla.txt")
 
-BEZ_SEKCI = ["## Kdo deleguje, ten hlídá", "## Workflow (víc agentů naráz)", "## Dlouhá práce a zhuštění kontextu",
-             "## Claude, Codex a ChatGPT", "## Git"]
-BEZ_ODRAZEK = ["- Má-li stroj vlastní záznam stavu", "- Dočasné pracovní soubory", "- Přesměrování výstupu",
-               "- Nový SSH klíč", "- Okno oprávnění, které hook", "- Zpráva od jiného agenta (Remote Control",
-               "- Otázky, návrhy, varianty a nejasnosti k zadání patří řídící session"]
+BEZ_SEKCI = ["## Agenti", "## Git a tajemství"]
+BEZ_ODRAZEK = ["- Dočasné soubory jen ve scratchpadu",                "- Zablokuje-li tě pojistka", "- Po zhuštění kontextu", "- Práce delší než hodinu vede `HANDOFF.md`",
+               "- Kód vždy zkontroluje"]
 # (začátek odrážky, náhrada celé odrážky) – co platí i v chatu, ale bez části pro práci na stroji
-NAHRAD_ODRAZKU = [("- Nové Markovo pravidlo",
-                   "- Nové Markovo pravidlo (pokyn, výtka „vždycky“, „nikdy“, „příště“) nezapisuj do paměti Claude: "
-                   "napiš ho Markovi celé, aby ho Claude Code zapsal do pravidel pluginu marek-cc-hooks.")]
+NAHRAD_ODRAZKU = [("- Než doporučíš nebo stáhneš AI model",
+                   "- Než doporučíš AI model: najdi necenzurovanou verzi, přečti celou kartu a Markovy odkazy, ověř, že ho "
+                   "engine na cílové kartě načte, a spočítej, jestli se vejde do paměti a jak bude rychlý."),
+                  ("- Nový Markův pokyn",
+                   "- Nový Markův pokyn nebo výtku mu napiš jako jednu větu, aby ji Claude Code zapsal do pravidel; "
+                   "neukládej ji do paměti Claude.")]
 # věty, které v chatu nedávají smysl (shell, hooky, odstraněné sekce)
-BEZ_VET = [" Co jde na notebooku, uděláš sám (sudo máš).", " Nevratné mazání navíc hlídá okno hooku.",
-           " Zablokuje-li ho pojistka, napiš jednou větou proč a dej jeden příkaz `! …`.",
-           " Agenty spouštěj v mezích dohody o agentech (Kdo deleguje).",
-           "; křížovou kontrolu Codexem upravuje sekce „Claude, Codex a ChatGPT“"]
+BEZ_VET = [" Co jde na notebooku, udělej sám (sudo máš).", " Okno oprávnění od hooku je dotaz sám o sobě, neptej se předem textem.",
+           " Vede-li projekt řídící session (je v CLAUDE.md nebo HANDOFF), ptej se jí."]
 
 DOPLNEK = """
-Kód generuješ vždy kompletní.
+Kód generuješ vždy kompletní. Hesla, tokeny a klíče nevypisuj.
 
 ## Second Brain
-- U otázek o našich systémech, projektech, serverech a nástrojích nejdřív hledej v Second Brain: jednou za konverzaci `pravidla`, pak `hledej` (1–3 klíčová slova), a teprve potom odpovídej. Nové poznatky zapiš (`zapis`) až po Markově reakci na výsledek, viz sekce „Nejdřív výsledek, pak zápis do báze“; před prvním zápisem `pravidla(cast="zapis")`.
+- U otázek o našich systémech, projektech, serverech a nástrojích nejdřív hledej v Second Brain: jednou za konverzaci `pravidla`, pak `hledej` (1–3 klíčová slova), a teprve potom odpovídej. Nové poznatky zapiš (`zapis`) až po Markově reakci na výsledek, viz sekce „Dokumentace a předání“; před prvním zápisem `pravidla(cast="zapis")`.
 """
 
 

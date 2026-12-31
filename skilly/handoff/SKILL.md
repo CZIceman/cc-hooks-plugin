@@ -76,6 +76,8 @@ nech beze změny. Aktualizuj:
 - **Další krok:** hlavní úkol první, konkrétně,
 - **Neověřené:** co je napsané, ale nevyzkoušené,
 - hotové z této session odeber z „Rozdělané" a „Další krok"; co už neplatí, smaž.
+- soubor má nejvýš jednu stranu (asi 60 řádků), nová session ho čte celý. Je-li delší, zkrať ho: průběh je v historii
+  gitu, návody a popis patří do README nebo `docs/`.
 
 Zjištění a slepé uličky sem **nepiš**, jsou v bázi; nanejvýš odkaz `znalosti/…` na záznam.
 Značky: [T] jen u toho, co bylo v této session spuštěno a výsledek viděn; [K] z kódu, konfigurace nebo gitu;

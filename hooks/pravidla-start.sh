@@ -18,7 +18,9 @@
 set -uo pipefail
 vstup="$(cat 2>/dev/null)"
 d="$(dirname "${BASH_SOURCE[0]}")"
-ZNACKA='<!-- Spravuje plugin marek-cc-hooks (hooks/pravidla-start.sh): ruční úpravy přepíše další start session. Zdroj: repo CZIceman/cc-hooks-plugin. -->'
+verze_pluginu() { sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([0-9.]*\)".*/\1/p' "$1" 2>/dev/null | head -1; }
+VERZE="$(verze_pluginu "$d/../.claude-plugin/plugin.json")"
+ZNACKA='<!-- Spravuje plugin marek-cc-hooks '"$VERZE"' (hooks/pravidla-start.sh): ruční úpravy přepíše další start session. Zdroj: repo CZIceman/cc-hooks-plugin. -->'
 
 # zapis CÍL ZDROJ: zapíše ZDROJ (soubor) do CÍLE se značkou; jen když CÍL neexistuje nebo nese značku
 # pluginu (i starou z verzí do 0.16.1). Stejný obsah nepřepisuje. Návrat 1 = nezapsáno.
@@ -27,6 +29,14 @@ zapis() {
   [ -r "$zdroj" ] || return 1
   if [ -e "$cil" ] && ! grep -q -e 'Spravuje plugin marek-cc-hooks' -e 'Generuje plugin marek-cc-hooks' "$cil" 2>/dev/null; then
     return 1
+  fi
+  # Od 0.28.0: starší plugin nepřepíše pravidla od novějšího (31. 12. 2026 vrátil Claude 0.27.6 pravidla Codexu
+  # z 0.27.11 zpět). Návrat ke starší verzi = git revert s vyšším číslem verze.
+  local tam
+  tam="$(sed -n '1s/.*marek-cc-hooks \([0-9][0-9.]*\) .*/\1/p' "$cil" 2>/dev/null)"
+  if [ -n "$tam" ] && [ -n "$VERZE" ] && [ "$tam" != "$VERZE" ] && \
+     [ "$(printf '%s\n%s\n' "$tam" "$VERZE" | sort -V | tail -1)" = "$tam" ]; then
+    return 0
   fi
   adr="$(dirname "$cil")"
   mkdir -p "$adr" 2>/dev/null || return 1
@@ -91,6 +101,13 @@ sys.exit(0 if not uplne or open(zde + man, "rb").read() != open(tam + man, "rb")
 PY
 then
   ( cd /tmp && setsid timeout 120 "$agy_bin" plugin install "$(cd "$d/.." && pwd)" </dev/null >/dev/null 2>&1 & ) 2>/dev/null
+fi
+# Od 0.28.0: je-li na stroji repo pluginu s novější verzí, session to řekne (0.27.7–0.27.11 se od
+# 25. 12. 2026 k session nedostaly a nikdo to nevěděl).
+v_repu="$(verze_pluginu "${MAREK_HOOK_REPO:-$HOME/cc-hooks-plugin}/.claude-plugin/plugin.json")"
+if [ -n "$v_repu" ] && [ -n "$VERZE" ] && [ "$v_repu" != "$VERZE" ] && \
+   [ "$(printf '%s\n%s\n' "$v_repu" "$VERZE" | sort -V | tail -1)" = "$v_repu" ]; then
+  printf 'Tato session má plugin marek-cc-hooks %s, v repu je %s. Marek o tom má vědět: pravidla v této session jsou starší.\n' "$VERZE" "$v_repu"
 fi
 # Od 0.13.0: po zhuštění kontextu (source "compact") připomenout, jak navázat (Marek 20. 11. 2026).
 if [ "$kompakt" = 1 ]; then

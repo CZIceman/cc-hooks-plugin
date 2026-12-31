@@ -16,7 +16,7 @@ def run(items, final, **kw):
     o = r.stdout.strip()
     return r.returncode, ("-" if not o else ("block" if '"block"' in o else "ctx")), o
 cases = [
- ("hotovo bez příkazu", [U("oprav"), A(TXT("Je to hotovo."))], "Je to hotovo.", "ctx"),
+ ("slovo hotovo samo upozornění nevyvolá (0.28.0)", [U("oprav"), A(TXT("Je to hotovo."))], "Je to hotovo.", "-"),
  ("hotovo s Bash", [U("oprav"), A(TU("Bash", {"command": "pytest"}), TXT("Hotovo"))], "Hotovo, testy prošly.", "-"),
  # od 0.10.0: upozornění jen na commit bez dokumentace projektu; zápis do báze dokumentaci nenahrazuje
  ("změna bez commitu", [U("x"), A(TU("Bash", {"command": "sudo dnf install -y htop"}), TXT("Nainstalováno."))], "Nainstalováno.", "-"),
@@ -71,7 +71,7 @@ dcases = [
 for n, items, exp in dcases:
     rc, dec, _ = run(items, "Zadáno."); ok = rc == 0 and dec == exp; bad += not ok
     print("OK  " if ok else "CHYBA", f"{n:56} -> {dec:5} (čekáno {exp})")
-rc, dec, o = run(cases[0][1], "hotovo", env={"MAREK_STOP_MODE": "block"})
+rc, dec, o = run([U("x"), A(TU("Bash", {"command": "git commit -m x"}), TXT("Uloženo."))], "Uloženo.", env={"MAREK_STOP_MODE": "block"})
 bad += rc != 0 or dec != "block"
 print("režim block ->", dec)
 print("stop: selhalo", bad)

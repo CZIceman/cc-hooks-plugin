@@ -87,6 +87,10 @@ if os.environ.get("MAREK_ACK_CAPTURE") == "1":
 
 if "[ACK]" in prompt or not (frm or klic):
     sys.exit(0)
+# 0.28.0: doručení mezi session na tomto stroji hlásí Claude Code odesílateli sám (výsledek SendMessage a
+# „Cross-session delivery notice“). Potvrzení má smysl jen tam, odkud se nic nevrátí: Remote Control a ntfy.
+if frm and frm.startswith("uds:"):
+    sys.exit(0)
 
 hhmm = time.strftime("%H:%M")
 if frm:
