@@ -5,7 +5,7 @@ description: Předání práce Codexu, OpenCode nebo Antigravity, nezávislá ko
 
 # Delegace mimo Claude: Codex, OpenCode, Antigravity
 
-Každé kolo pouštěj jako příkaz na pozadí: po odpovědi skončí a Claude Code tě probudí. Výsledek před předložením Markovi zkontroluj sám (diff, test).
+Každé kolo pouštěj jako příkaz na pozadí: po odpovědi skončí a Claude Code tě probudí. Cizí výsledek před předložením Markovi ověř (diff, test).
 
 ## Komu co a kdo rozhoduje
 

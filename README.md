@@ -431,6 +431,12 @@ Vzor (JSON nemá komentáře; vysvětlivky jsou pod ním):
   `rsync`, `scp`, `tar -C`, `unzip -d`, `awk -i inplace`, `sponge`, `ed`/`ex`/`vim -es`, `git -C … checkout`, nástroj
   `MultiEdit` a souborové nástroje MCP.
 
+### Od 0.28.2: rešerše a kontroly dělá subagent (Marek 31. 12. 2026)
+
+- `pravidla.txt`, oddíl „Agenti“: rešerši, čtení mnoha souborů a kontrolu vlastní práce dělá subagent s čistým kontextem,
+  agent jeho výsledek ověří; jeden až dva dotazy udělá sám a subagent další nespouští. `codex/AGENTS.md` se nemění.
+- Skill `delegace`: upřesněno, že se ověřuje cizí výsledek.
+
 ### Od 0.28.1: opravy po kontrole Codexem Astra a začátek práce (31. 12. 2026)
 
 - `pravidla-start.sh`: hlavička souboru pravidel začíná „Pravidla pluginu marek-cc-hooks“. Pluginy do 0.28.0 ji neznají,
