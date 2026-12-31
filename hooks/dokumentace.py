@@ -54,7 +54,7 @@ def zmeny(refy):
 
 
 def projekt(repo, soubor):
-    d = os.path.dirname(os.path.join(repo, soubor))
+    d = os.path.dirname(os.path.normpath(os.path.join(repo, soubor)))
     while d == repo or d.startswith(repo + "/"):
         if os.path.isfile(d + "/HANDOFF.md"):
             return d
@@ -113,7 +113,7 @@ def posud(refy, repo, odkud, session):
         if p:
             projekty.setdefault(p, {})[os.path.relpath(os.path.join(repo, f), p)] = n
     muj = projekt(repo, os.path.relpath(odkud, repo) + "/x") if (odkud + "/").startswith(repo + "/") else None
-    if muj:  # společné repo: cizí neposlané commity nejsou starost téhle session
+    if muj and muj != repo:  # společné repo: cizí neposlané commity nejsou starost téhle session; z kořene se posoudí všechno
         projekty = {p: s for p, s in projekty.items() if p == muj}
     chyby = {}
     for p, soubory in projekty.items():

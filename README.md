@@ -431,6 +431,10 @@ Vzor (JSON nemá komentáře; vysvětlivky jsou pod ním):
   `rsync`, `scp`, `tar -C`, `unzip -d`, `awk -i inplace`, `sponge`, `ed`/`ex`/`vim -es`, `git -C … checkout`, nástroj
   `MultiEdit` a souborové nástroje MCP.
 
+### Od 0.29.1: kontrola dokumentace při pushi z kořene repa (31. 12. 2026)
+
+- Když měl kořen repa vlastní `HANDOFF.md` a pushovalo se z něj, posoudil se jen kořen a projekty pod ním ne.
+
 ### Od 0.29.0: kontrola dokumentace, agenti jen s povolením a díra v rozboru příkazů (Marek 31. 12. 2026)
 
 - **Oprava hlídače:** příkaz po `)` `;` nebo po `&&` a novém řádku se do 0.28.2 neposoudil (`ls &&⏎rm -rf ~/Dokumenty` prošlo).

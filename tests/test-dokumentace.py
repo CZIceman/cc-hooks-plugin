@@ -51,6 +51,8 @@ zapis(r + "/b/kod.py", "cizí 2\n"); sh("git commit -qm cizi -- b/kod.py", r)
 chk("push z kořene posoudí všechno a cizí nenechá upravit", sh(P, r, "c3"), False, "cizí projekt neupravuj")
 chk("Marek v terminálu", sh(P, r), True, *OK)
 
+r = repo(); zapis(r + "/HANDOFF.md", "# kořen\n"); sh(f"git add -A && git commit -qm k && {P}", r); zapis(r + "/a/kod.py", "x = 7\n"); sh("git commit -qam k", r)
+chk("push z kořene, který má vlastní HANDOFF.md, posoudí i projekty", sh(P, r, "k1"), False, "a: změnil se kód")
 r = repo(); sh("git tag v1 && git branch stara && git push -q origin stara", r); zapis(r + "/a/kod.py", "x = 9\n"); sh("git commit -qam k", r)
 chk("značka", sh("git push -q origin v1", r, "r1"), True, *OK)
 chk("mazání větve", sh("git push -q origin :stara", r, "r1"), True, *OK)
