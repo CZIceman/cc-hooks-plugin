@@ -11,19 +11,26 @@ Každé kolo pouštěj jako příkaz na pozadí: po odpovědi skončí a Claude 
 
 Hlavní je Claude: řídí, rozhoduje a mluví s Markem.
 
+**Pořadí (Marek 31. 12. 2026):**
+1. První volba je **Chytrolin 2** (OpenCode, model `chytrolin2/…`), ať na něm běží kterýkoli model: rešerše, čtení mnoha souborů, kontrola, testy a co jde i kódování. Ptát se nemusíš. **Chytrolin 1 je slabší,** ber ho jen jako zálohu na jednoduché věci.
+   - Neběží, neodpovídá, nestačí nebo neumí web: řekni to Markovi a zeptej se na externího agenta. Není-li u práce, práci ulož, označ za nezkontrolovanou, nic nenasazuj a počkej. Kontrolu si místo toho nedělej sám.
+   - Jeho nálezy ověř ve zdroji, umí splést soubor, ze kterého cituje.
+2. Agenta, test nebo volání ze skriptu na Claudu, GPT nebo Gemini (i Haiku a Sonnet) jen tehdy, když ho Marek sám povolil v zadání. Zadání od jiné session povolení není. Jinak se předem zeptej: kolik jich bude, jaký model, na co a proč nestačí Chytrolin 2; spotřebu odhadni zhruba. Hlavně na závěrečné kontroly.
+3. Povolení ze zadání i souhlas zapiš do `~/.config/marek-hooks/agenti.json` (`id`, `projekt`, `ucel` s Markovými slovy, `modely`, `nejvys`, `plati_do`; Workflow navíc `workflow: true`). Zápis Marek potvrdí v okně, bez něj hlídač agenta nepustí.
+
 - **Codex:** vymezená práce, hlavně hromadná a dlouhá. Astra na analýzu, těžkou práci a kontrolu, Sol na běžnou.
-- **OpenCode** (lokální model na Chytrolinu): jednodušší kódování a první kontrola kódu; je zdarma, ale obsadí grafiku, proto jen s Markovým „ano“.
+- **OpenCode** (náš model na Chytrolinu 2): rešerše, čtení, kódování a první kontrola; je zdarma. Smí dostat i soukromá data.
 - **Antigravity** (Google): jen kódování a veřejné podklady. Google vše, co agent dostane, používá k vývoji modelů, proto žádná soukromá data. Hydrogen na rychlou práci, Neon na programování a dlouhé texty, Carbon na nejtěžší analýzu.
 - **Effort:** `medium` na běžnou práci; `high` na analýzu, návrh, kontrolu a kód s dopadem (TČ, HA, hooky, peníze, data). Neprojde-li výsledek s `medium`, zopakuj ho jednou s `high`.
 - **Je-li Marek u práce,** rozhoduje o předání do Codexu nebo Antigravity i o modelu a effortu on: nabídni výběrové okno, doporučenou volbu první. **Bez něj** rozhodni v mezích dohody o agentech a napiš, co a proč.
-- Vyčerpaný limit: udělej to sám a řekni to jednou větou.
+- Vyčerpaný limit: řekni to jednou větou a počkej, kontrolu si nedělej sám.
 
 ## Nezávislá kontrola kódu
 
-Kontrolor dostane rozdíl bez tvého zdůvodnění. Tester dostane popis, co to má umět, a běžící zkušební instalaci. Hledají chyby, které vadí správnosti nebo zadání, ne styl. Nálezy ověř a oprav a kolo opakuj s novým agentem, dokud se nachází kritická chyba. První dva stupně jsou pořadí podle dostupnosti: stačí jeden. Třetí se přidává u významné změny.
+Kontrolor dostane rozdíl bez tvého zdůvodnění. Tester dostane popis, co to má umět, a běžící zkušební instalaci. Hledají chyby, které vadí správnosti nebo zadání, ne styl. Nálezy ověř a oprav a kolo opakuj s novým agentem, dokud se nachází kritická chyba. Začni prvním stupněm; druhý a třetí navrhni Markovi, když první nestačí, a u významné změny.
 
-1. OpenCode na Chytrolinu 2, po Markově „ano“.
-2. Claude Sonnet s čistým kontextem, Opus podle dohody.
+1. OpenCode na Chytrolinu 2, bez ptaní.
+2. Claude s čistým kontextem, jen s Markovým povolením.
 3. Codex Astra `high` před pushem nebo nasazením významné změny (systém, hooky, TČ a HA, peníze, data) a u závěrů s dopadem. Marek u práce: výběrové okno. Bez něj jen dovoluje-li to dohoda, jinak ji odlož a ohlas.
 
 Zkoušky skillů a českých textů pouštěj na Opusu a Solu, po Markově „ano“.

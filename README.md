@@ -431,11 +431,31 @@ Vzor (JSON nemá komentáře; vysvětlivky jsou pod ním):
   `rsync`, `scp`, `tar -C`, `unzip -d`, `awk -i inplace`, `sponge`, `ed`/`ex`/`vim -es`, `git -C … checkout`, nástroj
   `MultiEdit` a souborové nástroje MCP.
 
-### Od 0.28.2: rešerše a kontroly dělá subagent (Marek 31. 12. 2026)
+### Od 0.29.0: kontrola dokumentace, agenti jen s povolením a díra v rozboru příkazů (Marek 31. 12. 2026)
 
-- `pravidla.txt`, oddíl „Agenti“: rešerši, čtení mnoha souborů a kontrolu vlastní práce dělá subagent s čistým kontextem,
-  agent jeho výsledek ověří; jeden až dva dotazy udělá sám a subagent další nespouští. `codex/AGENTS.md` se nemění.
-- Skill `delegace`: upřesněno, že se ověřuje cizí výsledek.
+- **Oprava hlídače:** příkaz po `)` `;` nebo po `&&` a novém řádku se do 0.28.2 neposoudil (`ls &&⏎rm -rf ~/Dokumenty` prošlo).
+  Na 700 skutečných příkazech s tímhle tvarem se rozhodnutí změnilo u jednoho.
+- **Kontrola dokumentace při `git push`** je háček gitu pre-push, `hooks/dokumentace.py`, testy `tests/test-dokumentace.py`. Zapojuje se
+  do každého repa zvlášť: `python3 ~/cc-hooks-plugin/hooks/dokumentace.py --zapoj <repo>`; odpojení = smazat `.git/hooks/pre-push`.
+  Týká se jen Claude Code, ne Marka v terminálu, Hermesu, časovačů ani Codexu.
+  - Stupeň 1: push zastaví, když odchází kód projektu bez jediného dokumentu `.md`, když odcházející `HANDOFF.md` má přes 60 řádků
+    nebo odkazuje na soubor, který neexistuje. Projekt = nejbližší složka s `HANDOFF.md`.
+  - Stupeň 2, od 300 řádků: dokumentaci má předtím porovnat jiný agent (název „Kontrola dokumentace“). Zatím se jen zapisuje do
+    `~/.local/state/marek-hooks/dokumentace.jsonl`.
+  - Po dvou zastaveních push projde a agent má Markovi napsat, co zůstalo. Chyba kontroly push nezastaví.
+  - Meze: `~/.config/marek-hooks/dokumentace.json`, výchozí `{"radku": 300, "handoff_radku": 60, "zastaveni": 2, "stupen2": "zapis"}`;
+    `"stupen2": "stop"` začne zastavovat i velké změny. Vypnutí: `MAREK_DOKUMENTACE=off`. `git push --no-verify` hlídač odmítne.
+- **Žádný agent na Claudu, GPT ani Gemini bez Markova povolení** (dřív byly volné Haiku, Sonnet, Luna a další): hlídač pustí jen to, co je
+  v dohodě `~/.config/marek-hooks/agenti.json`. Nově posuzuje i `claude --bg`. Chytrolin 2 (OpenCode) je první volba, bez ptaní.
+  Nevidí volání API ze skriptu, subagenty Codexu a Antigravity ani pokračování už spuštěného agenta; tam platí jen pravidlo.
+- **Dohoda změněná mimo potvrzovací okno** (skriptem, v editoru): při spuštění agenta se otevře okno. Potvrzené znění drží otisk
+  `~/.local/state/marek-hooks/agenti-potvrzeno.sha256`, zapisuje ho hook PostToolUse po úpravě nástrojem Edit nebo Write.
+- Skill `delegace`: pořadí (Chytrolin 2, pak externí po povolení), co dělat, když nejde, a jak zapsat souhlas.
+
+### Od 0.28.2: rešerše a kontrolu vlastní práce dělá jiný agent (Marek 31. 12. 2026)
+
+- `pravidla.txt`, oddíl „Agenti“: rešerši, čtení mnoha souborů a kontrolu vlastní práce dělá agent s čistým kontextem. Kdo to smí
+  být, upřesnila 0.29.0.
 
 ### Od 0.28.1: opravy po kontrole Codexem Astra a začátek práce (31. 12. 2026)
 

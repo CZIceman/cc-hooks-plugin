@@ -10,8 +10,16 @@ _tmp = [tempfile.mkdtemp()]  # dočasné adresáře testu, uklidí je atexit (i 
 atexit.register(lambda: [shutil.rmtree(x, ignore_errors=True) for x in _tmp])
 os.environ["XDG_RUNTIME_DIR"] = _tmp[0]
 os.environ.pop("CLAUDE_PROJECT_DIR", None)  # projekt určuje jen cwd v testu
+# Skutečná dohoda (agenti.json) do testů nesahá: hlídač se pro run() zkopíruje a čte dočasnou se známým obsahem.
+_kopie = tempfile.mkdtemp(prefix="test-hlidac-"); _tmp.append(_kopie)
+shutil.copytree(D, _kopie + "/hooks", ignore=shutil.ignore_patterns("__pycache__"))
+json.dump({"volne": ["haiku", "sonnet", "luna"], "dohody": []}, open(_kopie + "/agenti.json", "w"))
+with open(_kopie + "/hooks/pretool-guard.py", encoding="utf-8") as _f: _zdroj = _f.read()
+assert _zdroj.count('DOHODA = home + "/.config/marek-hooks/agenti.json"') == 1
+with open(_kopie + "/hooks/pretool-guard.py", "w", encoding="utf-8") as _f:
+    _f.write(_zdroj.replace('DOHODA = home + "/.config/marek-hooks/agenti.json"', f"DOHODA = {_kopie + '/agenti.json'!r}"))
 def run(script, inp):
-    r = subprocess.run([sys.executable, os.path.join(D, script)], input=json.dumps(inp), capture_output=True, text=True)
+    r = subprocess.run([sys.executable, os.path.join(_kopie, "hooks", script)], input=json.dumps(inp), capture_output=True, text=True)
     o = r.stdout.strip()
     dec = json.loads(o)["hookSpecificOutput"].get("permissionDecision") if o and "permissionDecision" in o else ("block" if '"block"' in o else ("ctx" if o else "-"))
     return r.returncode, dec
@@ -25,6 +33,18 @@ T = [  # (popis, výsledek, očekávané)
  ("ls", pre("Bash", {"command": "ls -la ~"}), "allow"),
  ("grep journal", pre("Bash", {"command": "journalctl -b | grep -i error"}), "allow"),
  ("git status", pre("Bash", {"command": "git status --short"}), "allow"),
+ # slepená interpunkce (0.29.0): další příkaz se musí posoudit
+ ("rm po ); ", pre("Bash", {"command": "(cd /tmp && ls); rm -rf ~/Dokumenty"}), "ask"),
+ ("rm na novém řádku po &&", pre("Bash", {"command": "ls &&\nrm -rf ~/Dokumenty"}), "ask"),
+ ("rm po )&&", pre("Bash", {"command": "(ls)&&rm -rf ~/Dokumenty"}), "ask"),
+ ("rm po | a novém řádku", pre("Bash", {"command": "ls |\n(cat);rm -rf ~/Dokumenty"}), "ask"),
+ ("rm po ;;", pre("Bash", {"command": "case x in x) ls;;\nesac\nrm -rf ~/Dokumenty"}), "ask"),
+ ("přesměrování zůstala", pre("Bash", {"command": "ls >/tmp/a 2>&1 &&\ncat <<<x >>/tmp/b; ls &>/tmp/c"}), "allow"),
+ ("<(…) a >| beze změny", pre("Bash", {"command": "diff <(ls /tmp) <(ls /var) >| /tmp/x"}), "allow"),
+ ("push --no-verify", pre("Bash", {"command": "git push --no-verify origin master"}), "deny"),
+ ("push --no-verify --force: zákaz má přednost před oknem", pre("Bash", {"command": "cd ~ && git push --no-verify --force"}), "deny"),
+ ("push s jiným hooksPath", pre("Bash", {"command": "git -c core.hooksPath=/dev/null push"}), "deny"),
+ ("commit --no-verify", pre("Bash", {"command": "git commit --no-verify -m x"}), "allow"),
  ("git push", pre("Bash", {"command": "git push origin master"}), "allow"),
  ("git commit", pre("Bash", {"command": "git commit -m x"}), "allow"),
  ("claude -p --model sonnet", pre("Bash", {"command": "claude -p --model sonnet 'ahoj'"}), "allow"),
@@ -294,7 +314,7 @@ del os.environ["MAREK_ZAPIS_BRZDA"]
 SM = "HOTOVO: soubor x. ODHAD: 10 min. SIGNÁL: každých 5 min. PŘI CHYBĚ: opravit a hlásit. "
 LONG = "Výpočet variant a tabulka výsledků. " * 12  # > 300 znaků
 def upd(tool, ti, **kw):  # updatedInput, který hook vrátí (None, když žádný)
-    r = subprocess.run([sys.executable, os.path.join(D, "pretool-guard.py")], capture_output=True, text=True,
+    r = subprocess.run([sys.executable, os.path.join(_kopie, "hooks", "pretool-guard.py")], capture_output=True, text=True,
                        input=json.dumps({"tool_name": tool, "tool_input": ti, "session_id": "s1", "scratchpad_dir": SCR, **kw}))
     return r.returncode, (json.loads(r.stdout)["hookSpecificOutput"].get("updatedInput") if r.stdout.strip() else None)
 S = {"model": "sonnet"}  # od 0.18.0 musí mít Agent model; sonnet kontrolu modelu projde, testy níže zkoušejí smlouvu a pozadí
@@ -331,7 +351,7 @@ del os.environ["MAREK_DOHLED"]
 # Režim Codex: klasifikátor zkoušíme mimo bránu (subagent) a bránu samostatně v hlavní relaci.
 def cx(ev, ti, tool="Bash", **kw):
     inp = {"hook_event_name": ev, "tool_name": tool, "tool_input": ti, "session_id": "cx", "turn_id": "t", "agent_id": "subagent", **kw}
-    r = subprocess.run([sys.executable, os.path.join(D, "pretool-guard.py")], input=json.dumps(inp), capture_output=True,
+    r = subprocess.run([sys.executable, os.path.join(_kopie, "hooks", "pretool-guard.py")], input=json.dumps(inp), capture_output=True,
                        text=True, env={**os.environ, "MAREK_HOOK_KLIENT": "codex"})
     o = r.stdout.strip()
     if not o:
@@ -359,7 +379,13 @@ def sysm(r): return r[0], (r[1], r[2].get("systemMessage"))
 def pocty(): return json.load(open(_dh + "/.local/state/marek-hooks/agenti-pocty.json"))
 AG = {"prompt": SM, "run_in_background": True, "description": "Přepočet variant"}
 VOLNE_TXT = "haiku, sonnet, luna, sol, terra"
-# 1) bez dohody (soubor chybí): bez modelu deny, volné projdou, drahé deny
+# 0) od 0.29.0 bez souboru není volný žádný model (Marek 31. 12. 2026: „bez výjimky“)
+T += [(f"bez dohody: {m} -> deny", why(hook("Agent", {**AG, "model": m}), f"Model {m} není v dohodě", "náš model na Chytrolinu",
+                                       "zeptej se ho předem"), True) for m in ("haiku", "sonnet", "gpt-6-luna", "gemini-4-neon")]
+T += [("bez dohody: Explore haiku -> deny", dec(hook("Agent", {**AG, "model": "haiku", "subagent_type": "Explore"})), "deny"),
+      ("bez dohody: opencode run projde", dec(hook("Bash", {"command": "opencode run -m chytrolin2/Chytrolin-2 x"})), "allow")]
+json.dump({"volne": VOLNE_TXT.split(", "), "dohody": []}, open(DOH, "w"))
+# 1) dohoda s volnými modely: bez modelu deny, volné projdou, ostatní deny
 T += [("dohoda: Agent bez model -> deny", why(hook("Agent", AG), "Uveď model výslovně", "dědí model session",
                                                 "určuje dohoda s Markem"), True),
       ("dohoda: model mezery -> deny", dec(hook("Agent", {**AG, "model": " "})), "deny"),
@@ -369,7 +395,7 @@ T += [("dohoda: Agent bez model -> deny", why(hook("Agent", AG), "Uveď model v�
       ("dohoda: claude-sonnet-4-6 (podřetězec) -> allow", dec(hook("Agent", {**AG, "model": "claude-sonnet-4-6"})), "allow"),
       ("dohoda: Gpt-6-LUNA (velikost písmen) -> allow", dec(hook("Agent", {**AG, "model": "Gpt-6-LUNA"})), "allow"),
       ("dohoda: opus bez dohody -> deny", why(hook("Agent", {**AG, "model": "opus"}), "Model opus není v dohodě",
-                                               "žádná dohoda", VOLNE_TXT, "mění jen Marek"), True),
+                                               "žádná dohoda", "Bez dohody smíš: " + VOLNE_TXT), True),
       ("dohoda: Fable bez dohody -> deny (ne ask)", dec(hook("Agent", {**AG, "model": "Fable"})), "deny"),
       ("dohoda: neznámý model -> deny", dec(hook("Agent", {**AG, "model": "gpt-7-nova"})), "deny"),
       ("dohoda: fork se sonnet -> deny (model fork)", why(hook("Agent", {**AG, "model": "sonnet", "subagent_type": "fork"}),
@@ -389,7 +415,7 @@ T += [("dohoda: Agent bez model -> deny", why(hook("Agent", AG), "Uveď model v�
 # 2) neplatný soubor: drahé deny s důvodem, volné projdou
 open(DOH, "w").write("{nejde to")
 T += [("dohoda: nečitelný JSON, opus -> deny", why(hook("Agent", {**AG, "model": "opus"}), "nečitelný nebo neplatný"), True),
-      ("dohoda: nečitelný JSON, sonnet -> allow", dec(hook("Agent", {**AG, "model": "sonnet"})), "allow")]
+      ("dohoda: nečitelný JSON, sonnet -> deny", dec(hook("Agent", {**AG, "model": "sonnet"})), "deny")]
 json.dump({"dohody": [{"id": "x", "modely": ["opus"], "nejvys": "tři"}]}, open(DOH, "w"))
 T += [("dohoda: neplatný záznam (nejvys text) -> deny", why(hook("Agent", {**AG, "model": "opus"}), "neplatný záznam"), True)]
 json.dump({"volne": ["haiku"], "dohody": []}, open(DOH, "w"))
@@ -441,9 +467,26 @@ for _pr in _procs:
     _pr.wait(); _pr.stdout.close()
 T += [("souběh: 8 volání, nejvys 3 -> 3 allow, 5 deny", (0, (_res.count("allow"), _res.count("deny"))), (3, 5)),
       ("  počítadlo: soubeh = 3", (0, pocty().get("soubeh")), 3)]
+# otisk potvrzené dohody (0.29.0): změna mimo okno = při spuštění okno, zápis nástrojem Edit znění potvrdí
+_puvodni = open(DOH).read()
+json.dump({"dohody": [{"id": "otisk", "modely": ["opus"], "projekt": PJ3}]}, open(DOH, "w"))
+OT = _dh + "/.local/state/marek-hooks/agenti-potvrzeno.sha256"
+if os.path.exists(OT): os.remove(OT)
+_op = lambda: dec(hook("Agent", {**AG, "model": "opus"}, cwd=PJ3))
+T += [("otisk: první spuštění znění přijme", _op(), "allow"), ("otisk: beze změny", _op(), "allow")]
+json.dump({"dohody": [{"id": "otisk", "modely": ["opus"], "projekt": PJ3, "nejvys": 99}]}, open(DOH, "w"))
+T += [("otisk: změna skriptem -> okno", why(hook("Agent", {**AG, "model": "opus"}, cwd=PJ3), "mimo potvrzovací okno"), True),
+      ("otisk: změna skriptem -> ask", _op(), "ask")]
+hook("Edit", {"file_path": _dh + "/jiny.json"}, hook_event_name="PostToolUse")
+T += [("otisk: jiný soubor nic nepotvrdí", _op(), "ask")]
+T += [("otisk: PostToolUse mlčí", dec(hook("Edit", {"file_path": DOH}, hook_event_name="PostToolUse")), "-"), ("otisk: po zápisu přes okno projde", _op(), "allow")]
+open(DOH, "w").write(_puvodni); os.remove(OT)
 # Bash: claude -p a codex exec (i přes obaly, bash -c, ssh)
 B = lambda c, **kw: dec(hook("Bash", {"command": c}, **kw))
-T += [("bash: claude -p bez --model -> deny", B("claude -p 'ahoj'"), "deny"),
+T += [("bash: claude --bg bez --model -> deny (0.29.0)", B("claude --bg 'ahoj'"), "deny"),
+      ("bash: claude --bg --model opus -> deny", B("cd /tmp && claude --bg --name X --model fable 'ahoj'"), "deny"),
+      ("bash: claude agents, stop, attach -> allow", B("claude agents --json; claude stop abc; claude logs abc"), "allow"),
+      ("bash: claude -p bez --model -> deny", B("claude -p 'ahoj'"), "deny"),
       ("bash: claude --print bez --model -> deny", B("claude --print 'ahoj'"), "deny"),
       ("bash: claude -p --model sonnet -> allow", B("claude -p --model sonnet 'ahoj'"), "allow"),
       ("bash: claude --model=opus -p mimo dohodu -> deny", B("claude --model=opus -p x", cwd=JINDE), "deny"),
@@ -544,7 +587,7 @@ T += [  # A: vnořený shell se sloučenými volbami
 _puvodni = open(DOH, encoding="utf-8").read()
 open(DOH, "w").write("[" * 100000 + "]" * 100000)  # hluboce vnořený JSON (RecursionError)
 T += [("H: hluboce vnořený agenti.json, opus -> deny", why(hook("Agent", {**AG, "model": "opus"}, cwd=PJ), "nečitelný nebo neplatný"), True),
-      ("H: hluboce vnořený agenti.json, sonnet -> allow", dec(hook("Agent", {**AG, "model": "sonnet"}, cwd=PJ)), "allow")]
+      ("H: hluboce vnořený agenti.json, sonnet -> deny", dec(hook("Agent", {**AG, "model": "sonnet"}, cwd=PJ)), "deny")]
 open(DOH, "w", encoding="utf-8").write(_puvodni)
 os.environ["HOME"] = _old_home
 import shutil; shutil.rmtree(_dh, ignore_errors=True)

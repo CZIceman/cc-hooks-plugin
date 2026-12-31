@@ -24,15 +24,15 @@ Okno (ask) jen na:
   (c) změnu nastavení a hooků Claude Code (~/.claude/settings*, hooks, plugins, ~/.config/marek-hooks,
       /etc/claude-code) a klíčů (.ssh, .gnupg); výjimka: ~/.ssh/known_hosts* je veřejný soubor.
 Systémové změny (sudo, dnf, systemctl, zápis do /etc) a push se neptají. Běhy agentů se také nikdy neptají, ale od 0.18.0
-o jejich modelu rozhoduje dohoda o agentech (níže).
+o jejich spuštění rozhoduje dohoda o agentech (níže).
 Od 0.10.0 navíc brzda zápisu do báze: `zapis` v tahu, kde se pracovalo, se poprvé zamítne (nejdřív výsledek
 Markovi, pak zápis; rozhodnutí Marka 14. 11. 2026). Podrobnosti u kódu brzdy.
 Zahazování otázek AskUserQuestion podle textu (0.7.0) je zrušené: kdy se ptát, určují pravidla.
 Od 0.12.0 navíc dohled nad delegací: Agent musí běžet na pozadí a mít smlouvu (HOTOVO:, PŘI CHYBĚ:), dlouhá zpráva
 jiné session (SendMessage nad 300 znaků) také; jinak deny. Vypínač MAREK_DOHLED=off. Viz blok „dohled“ u kódu.
 Od 0.18.0 dohoda o agentech (rozhodnutí Marka 6. 12. 2026, bez vypínače, nikdy okno): každé spuštění agenta (Agent/Task,
-Workflow, `claude -p`, `codex exec`/`review` v Bash) musí mít model výslovně, jinak deny. Volné modely projdou,
-drahý model jen podle dohody v ~/.config/marek-hooks/agenti.json (mění ji jen Marek, zápis je v PROTECT), jinak deny.
+Workflow, `claude -p`, `claude --bg`, `codex exec`/`review` v Bash) musí mít model výslovně, jinak deny. Od 0.29.0 žádný
+model není volný (dřív Haiku, Sonnet a další): Claude, GPT i Gemini jen podle dohody v ~/.config/marek-hooks/agenti.json (mění ji jen Marek, zápis je v PROTECT), jinak deny.
 Viz blok „dohoda o agentech“ u kódu.
 
 Od 0.19.0 obsluha (rozhodnutí Marka 10. 12. 2026): okno jen když je Marek u práce. Je-li jeho poslední zpráva v přepisu
@@ -44,7 +44,8 @@ Hodnotí se jen to, co shell skutečně spustí: příkaz se rozloží na jednod
 se přeskočí, řetězce zůstanou jedním slovem (slovo „rm“ v echo/grep nebo v kódu Pythonu nevadí),
 `sudo`, `timeout`, `env`, `bash -c '…'` se rozbalí, jednoduchá přiřazení (S=…; rm $S/x) se dosadí.
 Příkazy uvnitř `ssh host …` a `pct exec N -- …` běží jinde (vzdálená pravidla, sleduje se `cd` od „/“).
-Kód skriptů (python3 -c, heredoc) se nehodnotí.
+Kód skriptů (python3 -c, heredoc) se nehodnotí. Dohodu o agentech změněnou skriptem pozná otisk (POTVRZENO).
+Kontrola dokumentace při `git push` (0.29.0) je háček gitu, viz hooks/dokumentace.py; tady se jen hlídá, že se neobchází.
 """
 import glob, json, os, re, shlex, subprocess, sys, time
 
@@ -121,6 +122,18 @@ EVENT = d.get("hook_event_name") or "PreToolUse"
 if CODEX and EVENT == "PermissionRequest" and tool != "Bash":
     sys.exit(0)
 ti = d.get("tool_input") or {}
+if EVENT == "PostToolUse" and not CODEX:
+    # Zápis dohody nástrojem Edit nebo Write prošel oknem (PROTECT), její znění je tím potvrzené (0.29.0, viz POTVRZENO).
+    _h = os.path.expanduser("~")
+    if tool in ("Edit", "Write") and os.path.realpath(os.path.expanduser(str(ti.get("file_path") or ""))) \
+            == os.path.realpath(_h + "/.config/marek-hooks/agenti.json"):
+        import hashlib
+        with open(_h + "/.config/marek-hooks/agenti.json", "rb") as _f:
+            _otisk = hashlib.sha256(_f.read()).hexdigest()
+        os.makedirs(_h + "/.local/state/marek-hooks", mode=0o700, exist_ok=True)
+        with open(_h + "/.local/state/marek-hooks/agenti-potvrzeno.sha256", "w", encoding="utf-8") as _f:
+            _f.write(_otisk)
+    sys.exit(0)
 sid = d.get("session_id", "x")
 scratch = d.get("scratchpad_dir") or ""
 home = os.path.realpath(os.path.expanduser("~"))
@@ -386,9 +399,10 @@ if os.environ.get("MAREK_DOHLED", "on").strip().lower() != "off":
 # modelu rozhoduje dohoda, kterou Marek potvrdil předem (soubor DOHODA, zápis do něj je v PROTECT = okno).
 # Jedna funkce pro všechny cesty: Agent/Task (fork = model „fork“), Workflow a `claude -p` /
 # `codex exec`/`review` v Bash (viz check). Selhání posouzení zavírá (deny), ne pouští. Smlouva a pozadí (blok výše) mají přednost; počítá se až těsně před povolením.
-VOLNE = ["haiku", "sonnet", "luna", "sol", "terra", "hydrogen", "neon"]  # volné rodiny, když soubor nebo klíč „volne“ chybí
+VOLNE = []  # volné rodiny, když soubor nebo klíč „volne“ chybí; od 0.29.0 žádné (Marek 31. 12. 2026: „bez výjimky“)
 DOHODA = home + "/.config/marek-hooks/agenti.json"
 POCTY = home + "/.local/state/marek-hooks/agenti-pocty.json"  # kolikrát se podle které dohody spouštělo (podle id)
+POTVRZENO = home + "/.local/state/marek-hooks/agenti-potvrzeno.sha256"  # otisk dohody, kterou Marek potvrdil v okně
 BEZ_MODELU = ("Uveď model výslovně; bez něj agent dědí model session nebo výchozí model. "
               "Model a počet agentů určuje dohoda s Markem.")
 
@@ -396,6 +410,14 @@ BEZ_MODELU = ("Uveď model výslovně; bez něj agent dědí model session nebo 
 def _rodina(model, rodiny):
     """Rodina = podřetězec názvu modelu bez ohledu na velikost písmen („opus“ sedí na claude-opus-5-5)."""
     return any(r.lower() in model.lower() for r in rodiny)
+
+
+def _otisk_dohody():
+    try:
+        with open(DOHODA, "rb") as stream:
+            return __import__("hashlib").sha256(stream.read()).hexdigest()
+    except OSError:
+        return ""
 
 
 def _nacti_dohodu():
@@ -432,8 +454,7 @@ def dohoda_agentu(spusteni):
         return None
     co = lambda m, wf: "Workflow" if wf else f"Model {m}"
     if chyba:
-        out("deny", f"{co(*drahe[0])} nejde spustit: {chyba}. Volné modely ({', '.join(volne)}) projdou; "
-            "soubor dohody mění jen Marek.")
+        out("deny", f"{co(*drahe[0])} nejde spustit: {chyba}. Oprav ho s Markem; změnu potvrdí v okně.")
     import fcntl
     from datetime import date
     proj = os.path.realpath(cwd) if cwd else ""
@@ -465,16 +486,25 @@ def dohoda_agentu(spusteni):
                         break
                 if shoda is None:
                     out("deny", f"{co(m, wf)} není v dohodě o agentech pro tento projekt "
-                        f"({'; '.join(sorted(duvody, key=lambda t: t[0] == '~')[:3]).replace('~', '') or 'žádná dohoda'}). Použij volný model ({', '.join(volne)}), "
-                        "nebo navrhni Markovi dohodu; soubor dohody mění jen Marek.")
+                        f"({'; '.join(sorted(duvody, key=lambda t: t[0] == '~')[:3]).replace('~', '') or 'žádná dohoda'}). "
+                        "Nejdřív zkus náš model na Chytrolinu (opencode run, skill delegace). Když nestačí a Marek agenta nepovolil "
+                        "už v zadání, zeptej se ho předem: kolik, jaký model, na co a proč. Jeho souhlas zapiš do "
+                        "~/.config/marek-hooks/agenti.json; zápis potvrdí v okně."
+                        + (f" Bez dohody smíš: {', '.join(volne)}." if volne else ""))
                 n = pocty[shoda["id"]] = pocty.get(shoda["id"], 0) + 1
                 kolik = f"{n}. z {shoda['nejvys']}" if shoda.get("nejvys") is not None else f"{n}. spuštění (bez limitu)"
                 radky.append(f"Spuštěn {'Workflow' if wf else f'agent na modelu {m}'} podle dohody {shoda['id']} "
                              f"({shoda.get('ucel', '')}), {kolik}.")
             write_state(POCTY + ".tmp", json.dumps(pocty, ensure_ascii=False))
             os.replace(POCTY + ".tmp", POCTY)
+            potvrzeno = read_state(POTVRZENO).strip()
+            if not potvrzeno:
+                write_state(POTVRZENO, _otisk_dohody())
     except Exception as e:  # i nečekaná chyba (např. počet není číslo): drahý model se bez počítání nespustí
         out("deny", f"{co(*drahe[0])}: počítadlo dohody {POCTY} nejde číst ani zapsat ({e}).")
+    if potvrzeno and potvrzeno != _otisk_dohody():
+        # 0.29.0: soubor někdo změnil jinak než přes okno (skript, editor); o spuštění rozhodne Marek tady
+        out("ask", "Dohodu o agentech někdo změnil mimo potvrzovací okno. " + " ".join(radky) + " Pustit?")
     return "\n".join(radky)
 
 
@@ -726,12 +756,18 @@ def strip_heredocs(c):
 
 SEP = {";", "&&", "||", "|", "&", "(", ")", "\n", ";;", "|&", "{", "}", "!"}
 
+OPER = re.compile(r"&>>|&>|<<<|<<-?|>>|>&|<&|>\||<>|&&|\|\||\|&|;;|[()\n;|&<>]")
+OPER_CELE = re.compile(r"[()\n;|&<>-]*[()\n;|&<>][()\n;|&<>-]*")
+
 def tokens(c):
     try:
         lx = shlex.shlex(c, posix=True, punctuation_chars="();<>|&\n")
         lx.whitespace = " \t\r"
         lx.whitespace_split = True
-        return list(lx)
+        ven = []
+        for t in lx:  # „);“, „&&\n“, „)&&“ vrací shlex slepené; další příkaz by se pak neposoudil (do 0.28.2 prošlo rm)
+            ven += OPER.findall(t) if len(t) > 1 and OPER_CELE.fullmatch(t) else [t]
+        return ven
     except ValueError:
         return c.replace("\n", " ; ").split()
 
@@ -915,6 +951,7 @@ problems = []
 # 0.19.1: přepis přesměrováním do neznámé cesty Marka neruší oknem: deny s návodem, agent si příkaz přepíše sám
 # (Marek 10. 12.: „to prostě musí být už vyřešené… omezuješ mi v práci“). Okno jen, když je i jiný problém.
 rewrite = []
+OBCHAZI = "git push bez háčku gitu"  # kontrola dokumentace je v .git/hooks/pre-push, viz dokumentace.py
 LAUNCHES = []  # spuštění agentů v příkazu (claude -p, codex exec): [(model, False)], posoudí dohoda_agentu
 
 # Volby Codexu s hodnotou před podpříkazem (codex --help, 0.171.0); slouží jen k nalezení podpříkazu exec / e.
@@ -1010,7 +1047,8 @@ def check(words, ecwd, remote):
     head = os.path.basename(words[0])
     args = words[1:]
     # spuštění agenta (0.18.0): model posoudí dohoda o agentech po rozboru celého příkazu
-    if head == "claude" and any(a in ("-p", "--print") for a in args) and not any(a in HELP for a in args):
+    # od 0.29.0 i `claude --bg`: agent na pozadí bez posouzení modelu prošel
+    if head == "claude" and any(a in ("-p", "--print", "--bg", "--background") for a in args) and not any(a in HELP for a in args):
         LAUNCHES.append((model_volba(args, ("--model",)), False))
         if any(a == "--fallback-model" or a.startswith("--fallback-model=") for a in args):
             LAUNCHES.append((model_volba(args, ("--fallback-model",)), False))  # záložní model posoudí dohoda také
@@ -1086,6 +1124,9 @@ def check(words, ecwd, remote):
     pos = [a for a in args if not a.startswith("-")]
     if "--" in args:
         pos = [a for a in args[:args.index("--")] if not a.startswith("-")] + args[args.index("--") + 1:]
+
+    if head == "git" and not remote and "push" in args and ("--no-verify" in args or any("core.hookspath" in a.lower() for a in args)):
+        rewrite.append(OBCHAZI)
 
     def must_be_safe(paths, what):
         bad = [x for x in (need_window(w, ecwd, remote) for w in paths) if x]
@@ -1188,6 +1229,8 @@ except Exception:
 
 if LAUNCHES and EVENT == "PreToolUse":  # v PermissionRequest (Codex) už posouzeno, nepočítat dvakrát
     SYSMSG = dohoda_agentu(LAUNCHES)
+if OBCHAZI in rewrite:
+    out("deny", "Kontrolu dokumentace při git push neobcházej (--no-verify, core.hooksPath). Oprav, co hlásí, a pošli znovu.")
 if problems:
     seen = list(dict.fromkeys(problems + rewrite))
     out("ask", "Riziková akce: " + "; ".join(seen[:3]) + ".")

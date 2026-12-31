@@ -22,7 +22,7 @@ NAHRAD_ODRAZKU = [("- Než doporučíš nebo stáhneš AI model",
                    "- Nový Markův pokyn nebo výtku mu napiš jako jednu větu, aby ji Claude Code zapsal do pravidel; "
                    "neukládej ji do paměti Claude.")]
 # věty, které v chatu nedávají smysl (shell, hooky, odstraněné sekce)
-BEZ_VET = [" Co jde na notebooku, udělej sám (sudo máš).", " Okno oprávnění od hooku je dotaz sám o sobě, neptej se předem textem.",
+BEZ_VET = [" Co jde na notebooku, udělej sám (sudo máš).", " Okno oprávnění od hooku je dotaz sám o sobě, předem se textem neptej (mimo agenty).",
            " Vede-li projekt řídící session (je v CLAUDE.md nebo HANDOFF), ptej se jí."]
 
 DOPLNEK = """
