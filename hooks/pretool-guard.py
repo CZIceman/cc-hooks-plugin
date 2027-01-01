@@ -541,6 +541,46 @@ if CODEX or AGY:
                    % re.escape(root) for root in {codex_home, home + "/.codex"})
     PROTECT.append(r"/\.codex/(AGENTS(?:\.override)?\.md|config\.toml|hooks\.json|hooks|rules)(/|$)")
     PROTECT.append(r"^/etc/codex(/|$)")
+# Paměť Claude Code (0.30.0, Marek 1. 1. 2027): načítá se do každého nového rozhovoru, proto každý zápis potvrdí Marek
+# v okně a objem má strop. Mazání se neptá (reversible). Zápis příkazem se zamítne: v okně by nebylo vidět znění.
+PAMET = re.compile(r"^(%s/\.claude/projects/[^/]+/memory)(/.*)?$" % re.escape(home))
+PAMET_POZNAMEK, PAMET_TEXT, PAMET_CELEK, PAMET_SEZNAM = 10, 300, 700, 1000  # počet poznámek, znaky: text, i s hlavičkou, MEMORY.md
+PAMET_PRIKAZ = "zápis do paměti Claude příkazem"
+
+def pamet_zapis(p):
+    """(rozhodnutí, důvod) pro Edit/Write do paměti."""
+    slozka = PAMET.match(p).group(1)
+    try:
+        with open(p, encoding="utf-8", errors="replace") as f:
+            stary = f.read()
+    except OSError:
+        stary = None
+    if tool == "Write":
+        novy = str(ti.get("content") or "")
+    elif not ti.get("old_string"):  # prázdné old_string: Edit soubor založí nebo naplní celý
+        novy = str(ti.get("new_string") or "")
+    else:
+        novy = (stary or "").replace(str(ti.get("old_string") or ""), str(ti.get("new_string") or ""),
+                                     -1 if ti.get("replace_all") else 1)
+    potiz = None
+    if p == slozka + "/MEMORY.md":
+        if len(novy) > PAMET_SEZNAM:
+            potiz = f"seznam MEMORY.md by měl {len(novy)} znaků, strop je {PAMET_SEZNAM}"
+    else:
+        text = re.sub(r"\A---\n.*?\n---[ \t]*(\n|\Z)", "", novy, count=1, flags=re.S).strip()
+        pocet = sum(len([x for x in fs if os.path.join(r, x) not in (p, slozka + "/MEMORY.md")])
+                    for r, _, fs in os.walk(slozka)) + 1
+        if len(text) > PAMET_TEXT or len(novy) > PAMET_CELEK:
+            potiz = (f"poznámka by měla {len(text)} znaků textu a {len(novy)} i s hlavičkou, "
+                     f"strop je {PAMET_TEXT} a {PAMET_CELEK}")
+        elif stary is None and pocet > PAMET_POZNAMEK:
+            potiz = f"v paměti by bylo {pocet} poznámek, strop je {PAMET_POZNAMEK}"
+    if potiz and not (stary is not None and len(novy) < len(stary)):  # zkrácení staré dlouhé poznámky projde do okna
+        return "deny", (f"Paměť Claude: {potiz}. Zkrať to, nebo Markovi navrhni, co vyřadit. Projektové věci, návody a "
+                        "poučení patří do báze Second Brain nebo do projektu, ne sem.")
+    return "ask", ("Zápis do paměti Claude, kterou dostane každý nový rozhovor. Patří sem jen trvalá osobní věc, "
+                   f"ne projekt, návod ani pravidlo ({p}).")
+
 # Veřejný soubor, zápis do něj (ssh přidává hostitele) se neptá.
 KNOWN_HOSTS = re.compile(r"/\.ssh/known_hosts[^/]*$")
 # Datová úložiště lokálně: domovský adresář a připojená úložiště (gvfs viz in_data).
@@ -645,6 +685,8 @@ if tool in ("Edit", "Write", "NotebookEdit"):
     p = os.path.realpath(os.path.expanduser(ti.get("file_path") or ti.get("notebook_path") or ""))
     if protected(p):
         out("ask", f"Změna nastavení/hooků Claude Code nebo klíčů ({p}).")
+    if PAMET.match(p):
+        out(*pamet_zapis(p))
     finish()
 
 # ---------- tajné soubory (Bash i Read): vzory ----------
@@ -1108,6 +1150,8 @@ def check(words, ecwd, remote):
                 continue
             if protected(p):
                 problems.append(f"zápis do nastavení Claude nebo klíčů ({p})")
+            elif not remote and PAMET.match(p):
+                rewrite.append(PAMET_PRIKAZ)
             elif ">>" not in a and risky(p, remote) and (remote or os.path.isfile(p)):
                 problems.append(f"přepis souboru v datech, který nejde vrátit ({p})")
             continue
@@ -1127,6 +1171,12 @@ def check(words, ecwd, remote):
 
     if head == "git" and not remote and "push" in args and ("--no-verify" in args or any("core.hookspath" in a.lower() for a in args)):
         rewrite.append(OBCHAZI)
+
+    if head in ("cp", "mv", "install", "ln") and not remote:  # -tSLOŽKA a --target-directory=SLOŽKA (jen paměť, 0.30.0)
+        for a in args:
+            m = re.match(r"^(?:--target-directory=|-t)(.+)$", a)
+            if m and PAMET.match(real(m.group(1), ecwd) or ""):
+                rewrite.append(PAMET_PRIKAZ)
 
     def must_be_safe(paths, what):
         bad = [x for x in (need_window(w, ecwd, remote) for w in paths) if x]
@@ -1161,6 +1211,8 @@ def check(words, ecwd, remote):
             for tp in targets:
                 if protected(tp):
                     problems.append(f"zápis do nastavení Claude nebo klíčů ({tp})")
+                elif not remote and PAMET.match(tp):
+                    rewrite.append(PAMET_PRIKAZ)
                 elif head != "ln" and not keeps and risky(tp, remote) and (remote or os.path.isfile(tp)):
                     problems.append(f"{head} přepíše soubor v datech, který nejde vrátit ({tp})")
         elif head != "ln" and need_window(dst, ecwd, remote):
@@ -1181,6 +1233,8 @@ def check(words, ecwd, remote):
                 continue
             if protected(p):
                 problems.append(f"úprava nastavení Claude nebo klíčů ({p})")
+            elif not remote and PAMET.match(p):
+                rewrite.append(PAMET_PRIKAZ)
             elif risky(p, remote):
                 problems.append(f"úprava souboru na místě v datech, který nejde vrátit ({p})")
     elif head == "tee":
@@ -1190,6 +1244,8 @@ def check(words, ecwd, remote):
                 continue
             if protected(p):
                 problems.append(f"zápis do nastavení Claude nebo klíčů ({p})")
+            elif not remote and PAMET.match(p):
+                rewrite.append(PAMET_PRIKAZ)
             elif not any(a in ("-a", "--append") for a in args) and risky(p, remote) and (remote or os.path.isfile(p)):
                 problems.append(f"tee přepíše soubor v datech, který nejde vrátit ({p})")
     elif DISK.match(head) or (head == "dd" and any(a.startswith("of=/dev/") for a in args)) \
@@ -1231,6 +1287,9 @@ if LAUNCHES and EVENT == "PreToolUse":  # v PermissionRequest (Codex) už posouz
     SYSMSG = dohoda_agentu(LAUNCHES)
 if OBCHAZI in rewrite:
     out("deny", "Kontrolu dokumentace při git push neobcházej (--no-verify, core.hooksPath). Oprav, co hlásí, a pošli znovu.")
+if PAMET_PRIKAZ in rewrite:
+    out("deny", "Do paměti Claude nezapisuj příkazem. Navrhni Markovi znění a po jeho „ano“ ho zapiš nástrojem Write, "
+        "ať ho vidí v okně. Patří tam jen trvalá osobní věc; projektové věci do báze Second Brain nebo do projektu.")
 if problems:
     seen = list(dict.fromkeys(problems + rewrite))
     out("ask", "Riziková akce: " + "; ".join(seen[:3]) + ".")

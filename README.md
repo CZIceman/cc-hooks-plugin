@@ -431,6 +431,24 @@ Vzor (JSON nemá komentáře; vysvětlivky jsou pod ním):
   `rsync`, `scp`, `tar -C`, `unzip -d`, `awk -i inplace`, `sponge`, `ed`/`ex`/`vim -es`, `git -C … checkout`, nástroj
   `MultiEdit` a souborové nástroje MCP.
 
+### Od 0.30.0: paměť Claude jen se souhlasem a s malým objemem (Marek 1. 1. 2027)
+
+**Proč:** paměť (`~/.claude/projects/<projekt>/memory/`) se načítá do nového rozhovoru a Claude Code do ní sám píše. Měla 141 souborů:
+opis báze, stav projektů a říjnové pokyny, které už neplatily a nový rozhovor je bral jako platné. Marek: „v paměti by nemělo nic
+být, co je v second brainu“, patří tam „osobní věci“, ne projektové.
+
+- **Pravidlo** v `pravidla.txt`: agent do paměti sám nepíše, znění navrhne a zapíše ho až po „ano“.
+- **Hlídač:** Edit a Write do paměti otevře okno se zněním; bez Marka u práce se zamítne. Zápis příkazem (`>`, `>>`, `tee`, `cp`, `mv`,
+  `sed -i`) se zamítne vždy, v okně by znění nebylo vidět. Mazání se neptá.
+- **Objem na jednu složku paměti:** 10 poznámek, 300 znaků textu (700 i s hlavičkou), seznam `MEMORY.md` 1 000 znaků. Nad strop se
+  zápis zamítne, kromě zkrácení staré dlouhé poznámky. Čísla jsou v `pretool-guard.py` (`PAMET_…`).
+- Nevidí zápis ze skriptu (`python3 -c …`) ani paměť přesunutou jinam přes `autoMemoryDirectory` mimo `~/.claude/projects/*/memory`.
+  Znak `>` v uvozovkách rozbor příkazu plete s přesměrováním (starší mez, týká se všech hlídaných míst): `grep '>' <paměť>` zamítne,
+  `echo ">" > <soubor>` naopak neposoudí.
+- Zápis příkazem zamítne i v Codexu, tam do paměti Claude nemá co psát.
+- Kvůli stropu pravidel 9 000 znaků je kratší věta o zápisu do báze (podrobnosti má nástroj `pravidla`) a o výtkách a chybí
+  věta o navázání po zhuštění, tu dává `pravidla-start.sh` sám.
+
 ### Od 0.29.1: kontrola dokumentace při pushi z kořene repa (31. 12. 2026)
 
 - Když měl kořen repa vlastní `HANDOFF.md` a pushovalo se z něj, posoudil se jen kořen a projekty pod ním ne.

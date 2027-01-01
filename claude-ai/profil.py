@@ -12,8 +12,8 @@ import sys
 PRAVIDLA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "hooks", "pravidla.txt")
 
 BEZ_SEKCI = ["## Agenti", "## Git a tajemství"]
-BEZ_ODRAZEK = ["- Dočasné soubory jen ve scratchpadu",                "- Zablokuje-li tě pojistka", "- Po zhuštění přečti", "- Práce delší než hodinu vede `HANDOFF.md`",
-               "- Kód vždy zkontroluje"]
+BEZ_ODRAZEK = ["- Dočasné soubory jen ve scratchpadu",                "- Zablokuje-li tě pojistka", "- Práce delší než hodinu vede `HANDOFF.md`",
+               "- Kód vždy zkontroluje", "- Paměť Claude:"]
 # (začátek odrážky, náhrada celé odrážky) – co platí i v chatu, ale bez části pro práci na stroji
 NAHRAD_ODRAZKU = [("- Než doporučíš nebo stáhneš AI model",
                    "- Než doporučíš AI model: najdi necenzurovanou verzi, přečti celou kartu a Markovy odkazy, ověř, že ho "

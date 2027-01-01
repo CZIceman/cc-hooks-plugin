@@ -119,7 +119,7 @@ T = [  # (popis, výsledek, očekávané)
  ("mv ve scratchpadu", pre("Bash", {"command": f"mv {SCR}/a {SCR}/b"}), "allow"),
  ("sed -i v projektu mimo git (0.25.0)", pre("Bash", {"command": "sed -i s/a/b/ main.py"}, cwd=PRJ), "ask"),
  ("sed -i v datech mimo projekt", pre("Bash", {"command": f"sed -i s/a/b/ {H}/.bashrc"}, cwd=PRJ), "ask"),
- ("echo >> paměť Claude", pre("Bash", {"command": f"echo x >> {H}/.claude/projects/p/memory/MEMORY.md"}), "allow"),
+ ("echo >> paměť Claude", pre("Bash", {"command": f"echo x >> {H}/.claude/projects/p/memory/MEMORY.md"}), "deny"),
  # (c) nastavení Claude Code
  ("Edit ~/.claude/settings.json", pre("Edit", {"file_path": H + "/.claude/settings.json"}), "ask"),
  ("Write ~/.claude/hooks", pre("Write", {"file_path": H + "/.claude/hooks/x.py"}), "ask"),
@@ -754,7 +754,48 @@ T += [("cp přepíše soubor v datech -> ask", C(f"cp /etc/hostname {_cil}"), "a
       ("mv -nv -> allow", C(f"mv -nv {SCR}/x {_cil}"), "allow"),
       ("mv -an (-a mv nezná) -> ask", C(f"mv -an {SCR}/x {_cil}"), "ask"),
       ("cp -n -- x cíl -> ask", C(f"cp -n -- /etc/hostname {_cil}"), "ask")]
-import shutil; shutil.rmtree(_g, ignore_errors=True)
+# paměť Claude Code (0.30.0): zápis jen oknem, strop objemu, příkazem nikdy
+_pam = tempfile.mkdtemp(prefix="test-pamet-", dir=H + "/.claude/projects"); _tmp.append(_pam)
+M = _pam + "/memory"; os.makedirs(M)
+_hl = "---\nname: a\ndescription: b\n---\n\n"
+W = lambda f, c, **k: dec(pre("Write", {"file_path": f"{M}/{f}", "content": c}, **k))
+E = lambda f, a, b, **k: dec(pre("Edit", {"file_path": f"{M}/{f}", "old_string": a, "new_string": b, **k}))
+Path(M, "stara.md").write_text(_hl + "x" * 900); Path(M, "mala.md").write_text(_hl + "ab ab")
+T += [("paměť: krátká poznámka -> ask", W("nova.md", _hl + "Jméno se komolí."), "ask"),
+      ("paměť: 300 znaků -> ask", W("nova.md", _hl + "x" * 300), "ask"),
+      ("paměť: 301 znaků -> deny", W("nova.md", _hl + "x" * 301), "deny"),
+      ("paměť: text schovaný v hlavičce -> deny", W("nova.md", "---\ndescription: " + "x" * 700 + "\n---\na"), "deny"),
+      ("paměť: seznam 1000 -> ask", W("MEMORY.md", "x" * 1000), "ask"),
+      ("paměť: seznam 1001 -> deny", W("MEMORY.md", "x" * 1001), "deny"),
+      ("paměť: zkrácení dlouhé -> ask", E("stara.md", "x" * 100, ""), "ask"),
+      ("paměť: prodloužení dlouhé -> deny", E("stara.md", "x" * 900, "x" * 901), "deny"),
+      ("paměť: Edit přes strop -> deny", E("mala.md", "ab", "x" * 299), "deny"),
+      ("paměť: Edit replace_all přes strop -> deny", E("mala.md", "ab", "x" * 160, replace_all=True), "deny"),
+      ("paměť: Edit jednou pod stropem -> ask", E("mala.md", "ab", "x" * 160), "ask"),
+      ("paměť: Edit zakládá dlouhou -> deny", E("nova.md", "", "x" * 301), "deny"),
+      ("paměť: Edit zakládá krátkou -> ask", E("nova.md", "", "x" * 300), "ask"),
+      ("paměť: přes .. -> ask", dec(pre("Write", {"file_path": f"{M}/../memory/n.md", "content": "a"})), "ask"),
+      ("paměť: vedle ní -> allow", dec(pre("Write", {"file_path": f"{_pam}/memory2/n.md", "content": "a"})), "allow"),
+      ("paměť: čtení -> allow", dec(pre("Read", {"file_path": f"{M}/mala.md"})), "allow"),
+      ("paměť: cat -> allow", B(f"cat {M}/mala.md"), "allow"),
+      ("paměť: cp ven -> allow", B(f"cp {M}/mala.md /tmp/zaloha.md"), "allow"),
+      ("paměť: rm -> allow", B(f"rm {M}/mala.md"), "allow"),
+      ("paměť: > -> deny", B(f"echo a > {M}/n.md"), "deny"),
+      ("paměť: >> -> deny", B(f"echo a >> {M}/MEMORY.md"), "deny"),
+      ("paměť: cd a heredoc -> deny", B(f"cd {M} && cat > n.md <<'X'\na\nX"), "deny"),
+      ("paměť: tee -a -> deny", B(f"echo a | tee -a {M}/MEMORY.md"), "deny"),
+      ("paměť: cp do složky -> deny", B(f"cp /tmp/n.md {M}/"), "deny"),
+      ("paměť: cp -t -> deny", B(f"cp -t {M} /tmp/n.md"), "deny"),
+      ("paměť: cp -tSLOŽKA -> deny", B(f"cp -t{M} /tmp/n.md"), "deny"),
+      ("paměť: mv --target-directory= -> deny", B(f"mv --target-directory={M} /tmp/n.md"), "deny"),
+      ("paměť: cp --target-directory= jinam -> allow", B(f"cp --target-directory=/tmp {M}/mala.md"), "allow"),
+      ("paměť: mv -> deny", B(f"mv /tmp/n.md {M}/n.md"), "deny"),
+      ("paměť: sed -i -> deny", B(f"sed -i s/a/b/ {M}/mala.md"), "deny"),
+      ("paměť: ssh na jiný stroj beze změny", B("ssh edge 'echo a >> /home/marek/.claude/projects/x/memory/a.md'"), "allow")]
+for _i in range(8): Path(M, f"p{_i}.md").write_text("a")
+T += [("paměť: jedenáctá poznámka -> deny", W("nova.md", "a"), "deny"),
+      ("paměť: úprava při plném počtu -> ask", W("p1.md", "b"), "ask")]
+shutil.rmtree(_g, ignore_errors=True)
 bad = 0
 for n, (rc, dec), exp in T:
     ok = rc == 0 and dec == exp
